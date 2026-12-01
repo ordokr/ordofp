@@ -372,18 +372,37 @@ fn get_at<A>(node: Option<&Arc<Node<A>>>, index: usize) -> Option<&A> {
     }
 }
 
+/// Take a node apart into `(value, left, right)` for a path-copying rebuild.
+///
+/// When the caller holds the only reference (the common linear
+/// `seq = seq.push_back(x)` / `pop_front()` pattern, where the operation
+/// consumes the `Seq`), the parts are moved out: no element clone and no
+/// child refcount traffic. A node still shared with another `Seq` is cloned
+/// field-by-field exactly as before, so persistence is unaffected.
+fn into_parts<A: Clone>(n: Arc<Node<A>>) -> (A, Tree<A>, Tree<A>) {
+    match Arc::try_unwrap(n) {
+        Ok(node) => (node.value, node.left, node.right),
+        Err(shared) => (
+            shared.value.clone(),
+            shared.left.clone(),
+            shared.right.clone(),
+        ),
+    }
+}
+
 fn insert_at<A: Clone>(node: Option<Arc<Node<A>>>, index: usize, value: A) -> Arc<Node<A>> {
     match node {
         None => Arc::new(Node::new(value)),
         Some(n) => {
-            let left_size = node_size(n.left.as_ref());
+            let (v, left, right) = into_parts(n);
+            let left_size = node_size(left.as_ref());
 
             let rebuilt = if index <= left_size {
-                let new_left = insert_at(n.left.clone(), index, value);
-                Node::with_children(n.value.clone(), Some(new_left), n.right.clone())
+                let new_left = insert_at(left, index, value);
+                Node::with_children(v, Some(new_left), right)
             } else {
-                let new_right = insert_at(n.right.clone(), index - left_size - 1, value);
-                Node::with_children(n.value.clone(), n.left.clone(), Some(new_right))
+                let new_right = insert_at(right, index - left_size - 1, value);
+                Node::with_children(v, left, Some(new_right))
             };
             balance(rebuilt)
         }
@@ -391,36 +410,35 @@ fn insert_at<A: Clone>(node: Option<Arc<Node<A>>>, index: usize, value: A) -> Ar
 }
 
 fn remove_at<A: Clone>(node: Option<Arc<Node<A>>>, index: usize) -> (A, Option<Arc<Node<A>>>) {
-    let n = node.expect("remove_at called on empty node");
-    let left_size = node_size(n.left.as_ref());
+    let (v, left, right) = into_parts(node.expect("remove_at called on empty node"));
+    let left_size = node_size(left.as_ref());
 
     match index.cmp(&left_size) {
         core::cmp::Ordering::Less => {
-            let (value, new_left) = remove_at(n.left.clone(), index);
-            let rebuilt = Node::with_children(n.value.clone(), new_left, n.right.clone());
+            let (value, new_left) = remove_at(left, index);
+            let rebuilt = Node::with_children(v, new_left, right);
             (value, Some(balance(rebuilt)))
         }
         core::cmp::Ordering::Equal => {
-            let value = n.value.clone();
             // Splice this node out. With two children we replace it with its
             // in-order successor (the element at position 0 of the right
             // subtree) and remove that successor recursively — mirroring the
             // AVL removal in `ord_map.rs`, so the result stays balanced.
-            let merged = match (&n.left, &n.right) {
+            let merged = match (left, right) {
                 (None, None) => None,
-                (Some(l), None) => Some(l.clone()),
-                (None, Some(r)) => Some(r.clone()),
-                (Some(_), Some(_)) => {
-                    let (successor, new_right) = remove_at(n.right.clone(), 0);
-                    let rebuilt = Node::with_children(successor, n.left.clone(), new_right);
+                (Some(l), None) => Some(l),
+                (None, Some(r)) => Some(r),
+                (Some(l), Some(r)) => {
+                    let (successor, new_right) = remove_at(Some(r), 0);
+                    let rebuilt = Node::with_children(successor, Some(l), new_right);
                     Some(balance(rebuilt))
                 }
             };
-            (value, merged)
+            (v, merged)
         }
         core::cmp::Ordering::Greater => {
-            let (value, new_right) = remove_at(n.right.clone(), index - left_size - 1);
-            let rebuilt = Node::with_children(n.value.clone(), n.left.clone(), new_right);
+            let (value, new_right) = remove_at(right, index - left_size - 1);
+            let rebuilt = Node::with_children(v, left, new_right);
             (value, Some(balance(rebuilt)))
         }
     }
@@ -590,24 +608,16 @@ fn balance<A: Clone>(mut node: Node<A>) -> Arc<Node<A>> {
 }
 
 fn rotate_left<A: Clone>(mut node: Node<A>) -> Arc<Node<A>> {
-    let right = node.right.take().expect("rotate_left: no right child");
+    let (rv, rl, rr) = into_parts(node.right.take().expect("rotate_left: no right child"));
     // `with_children` recomputes both `size` and `height` for each new node.
-    let new_left = Node::with_children(node.value, node.left, right.left.clone());
-    Arc::new(Node::with_children(
-        right.value.clone(),
-        Some(Arc::new(new_left)),
-        right.right.clone(),
-    ))
+    let new_left = Node::with_children(node.value, node.left, rl);
+    Arc::new(Node::with_children(rv, Some(Arc::new(new_left)), rr))
 }
 
 fn rotate_right<A: Clone>(mut node: Node<A>) -> Arc<Node<A>> {
-    let left = node.left.take().expect("rotate_right: no left child");
-    let new_right = Node::with_children(node.value, left.right.clone(), node.right);
-    Arc::new(Node::with_children(
-        left.value.clone(),
-        left.left.clone(),
-        Some(Arc::new(new_right)),
-    ))
+    let (lv, ll, lr) = into_parts(node.left.take().expect("rotate_right: no left child"));
+    let new_right = Node::with_children(node.value, lr, node.right);
+    Arc::new(Node::with_children(lv, ll, Some(Arc::new(new_right))))
 }
 
 // ============================================================================
@@ -1096,6 +1106,62 @@ mod tests {
         let one = Seq::new().push_back(42);
         assert_eq!(one.first(), Some(&42));
         assert_eq!(one.last(), Some(&42));
+    }
+
+    /// Element whose `Clone` is counted through a shared counter.
+    struct Counted(u32, Arc<core::sync::atomic::AtomicUsize>);
+
+    impl Clone for Counted {
+        fn clone(&self) -> Self {
+            self.1.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+            Self(self.0, Arc::clone(&self.1))
+        }
+    }
+
+    /// Linear (consuming) push/pop on a uniquely-owned `Seq` must move nodes
+    /// apart instead of cloning every element on the rebuilt path.
+    #[test]
+    fn linear_push_pop_never_clones_elements() {
+        use core::sync::atomic::{AtomicUsize, Ordering};
+        let clones = Arc::new(AtomicUsize::new(0));
+        let mut s = Seq::new();
+        for i in 0..500 {
+            s = s.push_back(Counted(i, Arc::clone(&clones)));
+            s = s.push_front(Counted(1000 + i, Arc::clone(&clones)));
+        }
+        check_avl_invariant(s.root.as_ref());
+        let mut popped = Vec::new();
+        while let Some((v, rest)) = s.pop_front() {
+            popped.push(v.0);
+            // 1000 elements: every pop_front is paired with a pop_back.
+            let (rest, v) = rest.pop_back().unwrap();
+            popped.push(v.0);
+            s = rest;
+        }
+        assert_eq!(popped.len(), 1000);
+        assert_eq!(popped[0], 1499);
+        assert_eq!(popped[1], 499);
+        assert_eq!(clones.load(Ordering::Relaxed), 0);
+    }
+
+    /// When nodes are shared with another `Seq`, push/pop must still copy
+    /// the path and leave the other version untouched.
+    #[test]
+    fn shared_push_pop_preserves_other_version() {
+        let base: Seq<u32> = (0..200).collect();
+        let snapshot = base.clone();
+        let mut s = base.clone().push_back(999).push_front(777);
+        check_avl_invariant(s.root.as_ref());
+        for _ in 0..50 {
+            let (_, rest) = s.pop_front().unwrap();
+            let (rest, _) = rest.pop_back().unwrap();
+            s = rest;
+        }
+        check_avl_invariant(s.root.as_ref());
+        assert_eq!(s.len(), 102);
+        assert_eq!(s.first(), Some(&49));
+        assert!(base.iter().copied().eq(0..200));
+        assert!(snapshot.iter().copied().eq(0..200));
     }
 }
 
