@@ -13,6 +13,16 @@
 //! `push_back` no longer degrades to a spine. `Seq` is also built with an
 //! iterative `Drop` and a balanced `FromIterator`, so neither collecting nor
 //! dropping a large sequence can overflow the stack.
+//!
+//! # Ownership and sharing
+//!
+//! Consuming operations (`push_front`, `push_back`, `pop_front`, `pop_back`,
+//! `adjust`) edit nodes this sequence owns alone in place, so a sequence that
+//! no other snapshot shares is updated without cloning any element. Nodes
+//! shared with a retained snapshot are path-copied first (at most O(log n)
+//! element clones), and the snapshot never changes. Borrowing operations
+//! (`update`, `split_at`, `concat`, ...) leave `self` intact and so always
+//! path-copy.
 
 use alloc::sync::Arc;
 use alloc::vec::Vec;
@@ -285,6 +295,28 @@ impl<A: Clone> Seq<A> {
         })
     }
 
+    /// Replace the element at `index` with `f(element)`, consuming the
+    /// sequence. Out of range, the sequence is returned unchanged and `f` is
+    /// not called.
+    ///
+    /// Nodes this sequence owns alone are edited in place and the element is
+    /// moved into `f`, so no element is cloned; nodes shared with another
+    /// snapshot are path-copied, cloning at most O(log n) elements, and that
+    /// snapshot is unchanged.
+    ///
+    /// # Complexity
+    /// O(log n) worst-case
+    #[inline]
+    #[must_use]
+    pub fn adjust<F: FnOnce(A) -> A>(mut self, index: usize, f: F) -> Self {
+        if index >= self.len() {
+            return self;
+        }
+        Self {
+            root: self.root.take().map(|root| adjust_at(root, index, f)),
+        }
+    }
+
     /// Split at index.
     ///
     /// # Complexity
@@ -372,57 +404,144 @@ fn get_at<A>(node: Option<&Arc<Node<A>>>, index: usize) -> Option<&A> {
     }
 }
 
-fn insert_at<A: Clone>(node: Option<Arc<Node<A>>>, index: usize, value: A) -> Arc<Node<A>> {
-    match node {
-        None => Arc::new(Node::new(value)),
-        Some(n) => {
-            let left_size = node_size(n.left.as_ref());
+/// Recompute a node's cached `size` and AVL `height` from its children.
+fn refresh<A>(node: &mut Node<A>) {
+    node.size = 1 + node_size(node.left.as_ref()) + node_size(node.right.as_ref());
+    node.height = 1 + core::cmp::max(
+        node_height(node.left.as_ref()),
+        node_height(node.right.as_ref()),
+    );
+}
 
-            let rebuilt = if index <= left_size {
-                let new_left = insert_at(n.left.clone(), index, value);
-                Node::with_children(n.value.clone(), Some(new_left), n.right.clone())
-            } else {
-                let new_right = insert_at(n.right.clone(), index - left_size - 1, value);
-                Node::with_children(n.value.clone(), n.left.clone(), Some(new_right))
-            };
-            balance(rebuilt)
-        }
+/// Rebalance a node that may have become unbalanced by one level. A node
+/// already within AVL bounds is returned as is, so the common case on a
+/// uniquely owned path neither allocates nor clones.
+fn rebalance<A: Clone>(node: Arc<Node<A>>) -> Arc<Node<A>> {
+    if (-1..=1).contains(&balance_factor(&node)) {
+        node
+    } else {
+        balance(Arc::unwrap_or_clone(node))
     }
 }
 
+// Ownership-aware updates. Every recursive edit reaches its node through
+// `Arc::make_mut`: a node owned only by this tree is edited in place (no
+// element clone, no allocation), while a node shared with another snapshot is
+// path-copied first, so that snapshot is never observed to change. Consuming
+// operations on a sequence nobody else holds therefore clone no elements.
+fn insert_at<A: Clone>(node: Option<Arc<Node<A>>>, index: usize, value: A) -> Arc<Node<A>> {
+    let Some(mut n) = node else {
+        return Arc::new(Node::new(value));
+    };
+    let left_size = node_size(n.left.as_ref());
+    let m = Arc::make_mut(&mut n);
+    if index <= left_size {
+        m.left = Some(insert_at(m.left.take(), index, value));
+    } else {
+        m.right = Some(insert_at(m.right.take(), index - left_size - 1, value));
+    }
+    refresh(m);
+    rebalance(n)
+}
+
 fn remove_at<A: Clone>(node: Option<Arc<Node<A>>>, index: usize) -> (A, Option<Arc<Node<A>>>) {
-    let n = node.expect("remove_at called on empty node");
+    let mut n = node.expect("remove_at called on empty node");
     let left_size = node_size(n.left.as_ref());
 
     match index.cmp(&left_size) {
         core::cmp::Ordering::Less => {
-            let (value, new_left) = remove_at(n.left.clone(), index);
-            let rebuilt = Node::with_children(n.value.clone(), new_left, n.right.clone());
-            (value, Some(balance(rebuilt)))
+            let m = Arc::make_mut(&mut n);
+            let (value, new_left) = remove_at(m.left.take(), index);
+            m.left = new_left;
+            refresh(m);
+            (value, Some(rebalance(n)))
         }
         core::cmp::Ordering::Equal => {
-            let value = n.value.clone();
-            // Splice this node out. With two children we replace it with its
-            // in-order successor (the element at position 0 of the right
-            // subtree) and remove that successor recursively — mirroring the
-            // AVL removal in `ord_map.rs`, so the result stays balanced.
-            let merged = match (&n.left, &n.right) {
-                (None, None) => None,
-                (Some(l), None) => Some(l.clone()),
-                (None, Some(r)) => Some(r.clone()),
-                (Some(_), Some(_)) => {
-                    let (successor, new_right) = remove_at(n.right.clone(), 0);
-                    let rebuilt = Node::with_children(successor, n.left.clone(), new_right);
-                    Some(balance(rebuilt))
-                }
+            // Splice this node out. A uniquely owned node gives up its value
+            // and children by move; a shared one is copied, never mutated.
+            let (value, left, right) = match Arc::try_unwrap(n) {
+                Ok(Node {
+                    value, left, right, ..
+                }) => (value, left, right),
+                Err(shared) => (
+                    shared.value.clone(),
+                    shared.left.clone(),
+                    shared.right.clone(),
+                ),
             };
-            (value, merged)
+            (value, splice(left, right))
         }
         core::cmp::Ordering::Greater => {
-            let (value, new_right) = remove_at(n.right.clone(), index - left_size - 1);
-            let rebuilt = Node::with_children(n.value.clone(), n.left.clone(), new_right);
-            (value, Some(balance(rebuilt)))
+            let m = Arc::make_mut(&mut n);
+            let (value, new_right) = remove_at(m.right.take(), index - left_size - 1);
+            m.right = new_right;
+            refresh(m);
+            (value, Some(rebalance(n)))
         }
+    }
+}
+
+/// Join the two children of a removed node. With two children the in-order
+/// successor (position 0 of the right subtree) becomes the new root, mirroring
+/// the AVL removal in `ord_map.rs`, so the result stays balanced.
+fn splice<A: Clone>(left: Tree<A>, right: Tree<A>) -> Tree<A> {
+    match (left, right) {
+        (None, None) => None,
+        (Some(l), None) => Some(l),
+        (None, Some(r)) => Some(r),
+        (Some(l), Some(r)) => {
+            let (successor, new_right) = remove_at(Some(r), 0);
+            Some(balance(Node::with_children(successor, Some(l), new_right)))
+        }
+    }
+}
+
+/// Replace the element at `index` with `f(element)`. Size and shape do not
+/// change, so no rebalancing is needed. A uniquely owned element is moved
+/// into `f`; a shared one is cloned for it.
+fn adjust_at<A: Clone, F: FnOnce(A) -> A>(mut n: Arc<Node<A>>, index: usize, f: F) -> Arc<Node<A>> {
+    let left_size = node_size(n.left.as_ref());
+    match index.cmp(&left_size) {
+        core::cmp::Ordering::Less => {
+            let m = Arc::make_mut(&mut n);
+            let left = m
+                .left
+                .take()
+                .expect("index < left_size implies a left child");
+            m.left = Some(adjust_at(left, index, f));
+            n
+        }
+        core::cmp::Ordering::Greater => {
+            let m = Arc::make_mut(&mut n);
+            let right = m
+                .right
+                .take()
+                .expect("index > left_size within bounds implies a right child");
+            m.right = Some(adjust_at(right, index - left_size - 1, f));
+            n
+        }
+        core::cmp::Ordering::Equal => match Arc::try_unwrap(n) {
+            Ok(Node {
+                value,
+                size,
+                height,
+                left,
+                right,
+            }) => Arc::new(Node {
+                value: f(value),
+                size,
+                height,
+                left,
+                right,
+            }),
+            Err(shared) => Arc::new(Node {
+                value: f(shared.value.clone()),
+                size: shared.size,
+                height: shared.height,
+                left: shared.left.clone(),
+                right: shared.right.clone(),
+            }),
+        },
     }
 }
 
@@ -590,22 +709,23 @@ fn balance<A: Clone>(mut node: Node<A>) -> Arc<Node<A>> {
 }
 
 fn rotate_left<A: Clone>(mut node: Node<A>) -> Arc<Node<A>> {
-    let right = node.right.take().expect("rotate_left: no right child");
+    // A uniquely owned child is moved, a shared one copied.
+    let right = Arc::unwrap_or_clone(node.right.take().expect("rotate_left: no right child"));
     // `with_children` recomputes both `size` and `height` for each new node.
-    let new_left = Node::with_children(node.value, node.left, right.left.clone());
+    let new_left = Node::with_children(node.value, node.left, right.left);
     Arc::new(Node::with_children(
-        right.value.clone(),
+        right.value,
         Some(Arc::new(new_left)),
-        right.right.clone(),
+        right.right,
     ))
 }
 
 fn rotate_right<A: Clone>(mut node: Node<A>) -> Arc<Node<A>> {
-    let left = node.left.take().expect("rotate_right: no left child");
-    let new_right = Node::with_children(node.value, left.right.clone(), node.right);
+    let left = Arc::unwrap_or_clone(node.left.take().expect("rotate_right: no left child"));
+    let new_right = Node::with_children(node.value, left.right, node.right);
     Arc::new(Node::with_children(
-        left.value.clone(),
-        left.left.clone(),
+        left.value,
+        left.left,
         Some(Arc::new(new_right)),
     ))
 }
@@ -967,6 +1087,161 @@ mod tests {
             true
         }
         quickcheck(prop as fn(Vec<(u8, u16)>) -> bool);
+    }
+
+    // ------------------------------------------------------------------
+    // Ownership: unique nodes are reused, shared nodes are path-copied.
+    // ------------------------------------------------------------------
+
+    std::thread_local! {
+        static CLONES: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
+    }
+
+    /// An element that counts its clones on the current test thread.
+    #[derive(Debug, PartialEq, Eq)]
+    struct Counted(u32);
+
+    impl Clone for Counted {
+        fn clone(&self) -> Self {
+            CLONES.with(|c| c.set(c.get() + 1));
+            Self(self.0)
+        }
+    }
+
+    fn clones_during<R>(f: impl FnOnce() -> R) -> (R, usize) {
+        let before = CLONES.with(core::cell::Cell::get);
+        let out = f();
+        (out, CLONES.with(core::cell::Cell::get) - before)
+    }
+
+    fn values(seq: &Seq<Counted>) -> Vec<u32> {
+        seq.iter().map(|c| c.0).collect()
+    }
+
+    #[test]
+    fn consuming_updates_of_an_unshared_seq_clone_no_elements() {
+        let (seq, clones) = clones_during(|| {
+            let mut seq = Seq::new();
+            for i in 0..2_000 {
+                seq = if i % 3 == 0 {
+                    seq.push_front(Counted(i))
+                } else {
+                    seq.push_back(Counted(i))
+                };
+            }
+            for i in (0..2_000).step_by(7) {
+                seq = seq.adjust(i, |Counted(x)| Counted(x + 1));
+            }
+            for _ in 0..500 {
+                seq = seq.pop_front().unwrap().1;
+                seq = seq.pop_back().unwrap().0;
+            }
+            seq
+        });
+        assert_eq!(clones, 0, "an unshared sequence must be edited in place");
+        assert_eq!(seq.len(), 1_000);
+        check_avl_invariant(seq.root.as_ref());
+    }
+
+    #[test]
+    fn shared_nodes_are_path_copied_and_the_snapshot_is_unchanged() {
+        let base: Seq<Counted> = (0..1_024).map(Counted).collect();
+        let before = values(&base);
+        // Height of a 1024-node AVL tree is at most 1.44·log2(1024) ≈ 15.
+        let bound = 2 * usize::from(base.root.as_ref().unwrap().height);
+
+        let (pushed, push_clones) = clones_during(|| base.clone().push_back(Counted(9_999)));
+        assert!(push_clones > 0, "a shared path must be copied");
+        assert!(push_clones <= bound, "{push_clones} clones > {bound}");
+
+        let (adjusted, adjust_clones) =
+            clones_during(|| base.clone().adjust(500, |Counted(x)| Counted(x * 10)));
+        assert!(adjust_clones <= bound, "{adjust_clones} clones > {bound}");
+
+        let (popped, pop_clones) = clones_during(|| base.clone().pop_front().unwrap().1);
+        assert!(pop_clones <= bound, "{pop_clones} clones > {bound}");
+
+        assert_eq!(values(&base), before, "the retained snapshot never changes");
+        assert_eq!(pushed.last(), Some(&Counted(9_999)));
+        assert_eq!(adjusted.get(500), Some(&Counted(5_000)));
+        assert_eq!(popped.first(), Some(&Counted(1)));
+        for derived in [&pushed, &adjusted, &popped] {
+            check_avl_invariant(derived.root.as_ref());
+        }
+
+        // Once the snapshot is gone, the derived sequence owns its nodes
+        // again and further consuming edits are clone-free.
+        drop(base);
+        let (_, after_drop) = clones_during(|| pushed.push_back(Counted(1)));
+        assert_eq!(after_drop, 0);
+    }
+
+    #[test]
+    fn adjust_out_of_range_returns_the_sequence_unchanged_without_calling_f() {
+        let seq: Seq<u32> = (0..10).collect();
+        let same = seq.adjust(10, |_| unreachable!("out of range"));
+        assert_eq!(
+            same.iter().copied().collect::<Vec<_>>(),
+            (0..10).collect::<Vec<_>>()
+        );
+        let empty: Seq<u32> = Seq::new();
+        assert!(empty.adjust(0, |_| unreachable!()).is_empty());
+    }
+
+    /// Mixed consuming edits with randomly retained snapshots: every snapshot
+    /// must still equal the model state captured when it was taken, and every
+    /// tree must stay a valid AVL tree.
+    #[test]
+    fn retained_snapshots_survive_consuming_edits() {
+        let mut state = 0x9E37_79B9_7F4A_7C15_u64;
+        let mut next = move |n: u64| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            usize::try_from(state % n).unwrap()
+        };
+        let mut seq: Seq<u32> = Seq::new();
+        let mut model: Vec<u32> = Vec::new();
+        let mut snapshots: Vec<(Seq<u32>, Vec<u32>)> = Vec::new();
+        for step in 0..6_000_u32 {
+            match next(6) {
+                0 | 1 => {
+                    seq = seq.push_back(step);
+                    model.push(step);
+                }
+                2 => {
+                    seq = seq.push_front(step);
+                    model.insert(0, step);
+                }
+                3 if !model.is_empty() => {
+                    let i = next(model.len() as u64);
+                    seq = seq.adjust(i, |x| x.wrapping_mul(3));
+                    model[i] = model[i].wrapping_mul(3);
+                }
+                4 if !model.is_empty() => {
+                    seq = seq.pop_front().unwrap().1;
+                    model.remove(0);
+                }
+                5 if !model.is_empty() => {
+                    seq = seq.pop_back().unwrap().0;
+                    model.pop();
+                }
+                _ => {}
+            }
+            if next(40) == 0 {
+                snapshots.push((seq.clone(), model.clone()));
+            }
+            if next(90) == 0 && !snapshots.is_empty() {
+                let i = next(snapshots.len() as u64);
+                snapshots.swap_remove(i);
+            }
+        }
+        check_avl_invariant(seq.root.as_ref());
+        assert_eq!(seq.iter().copied().collect::<Vec<_>>(), model);
+        for (snapshot, expected) in &snapshots {
+            check_avl_invariant(snapshot.root.as_ref());
+            assert_eq!(&snapshot.iter().copied().collect::<Vec<_>>(), expected);
+        }
     }
 
     /// 10k mixed push/pop operations, asserting the AVL invariant holds after

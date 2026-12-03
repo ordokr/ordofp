@@ -48,6 +48,22 @@ All notable changes to OrdoFP are documented in this file. The format follows
   description, because stable Rust cannot state `Send` futures on an opaque
   `impl Possidere`. Dropping the owner future runs synchronous destructors
   only; Rust has no async destructor, and the module documents this.
+- `pfds`: consuming persistent updates now reuse uniquely owned nodes. Every
+  recursive edit in `Seq` and `OrdMap` goes through `Arc::make_mut`: a node
+  the collection owns alone is edited in place, and a node shared with a
+  retained snapshot is path-copied first, so snapshots never change.
+  Rotations move unique children instead of cloning them. New consuming
+  operations: `Seq::adjust`, `OrdMap::insert_owned`, `OrdMap::remove_owned`
+  (which moves the value out) and `OrdMap::adjust`. `OrdMap::remove` of an
+  absent key now shares the tree instead of copying a path. Measured element
+  clones: 10k `Seq::push_back` on an unshared sequence went from 133,603 to
+  0, 5k `pop_front` from 59,291 to 0, and 10k `OrdMap::insert(&self)` from
+  267,206 to 247,234. In one paired release-mode run on one machine (both
+  orders, 256-byte elements), 200k `push_back` plus 100k `pop_front` took
+  131–168 ms against 307–376 ms before. Tests check zero clones when
+  unshared, O(log n) clones when shared, and model equivalence with
+  randomly retained snapshots and AVL invariants. `OrdSet` and the other
+  structures are unchanged.
 
 ### Fixed
 
