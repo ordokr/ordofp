@@ -17,6 +17,7 @@
 //! - [`Flumen`] - A monadic wrapper around `Stream` with FP operations
 //! - [`TraversableAsync`] - Async traversal of data structures
 //! - [`bounded`] - Bounded concurrent traversal inside one task (no spawning)
+//! - [`scope`] - Owned resource scopes that await every async release
 //!
 //! # Scholastic Naming
 //!
@@ -80,6 +81,7 @@ mod monad_async;
 pub mod praefectus;
 pub mod res;
 pub mod runtime;
+pub mod scope;
 mod traversable_async;
 
 // OrdoFP 4.0 Phase 3: Advanced Fiber Runtime
@@ -116,6 +118,11 @@ pub use res::{
 };
 pub use runtime::{
     CurrentRuntime, FutureRuntimeExt, JoinError, JoinManubrium, NullRuntime, RuntimeGenerare,
+};
+pub use scope::{
+    AcquisitioEventus, DefectusAcquisitionis, DefectusPossessionis, Dimittere, ExitusPossessionis,
+    Possessio, PossessioErasa, PossessioPar, Possidere, boxed_resource, possessio, possessio_boxed,
+    scoped, scoped_cancellable, scoped_resource,
 };
 // (The former custom IntoFuture re-export is gone: the trait duplicated
 // core::future::IntoFuture, which the 2024 prelude provides.)

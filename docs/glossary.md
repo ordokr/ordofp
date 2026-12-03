@@ -31,6 +31,14 @@ This glossary maps OrdoFP's nomenclature to its roots in Catholic scholastic phi
 | `Located` | `Locatus` | Latin: *locatus* — typed error with an owned structural location |
 | `IndexedError` | `ErrorCumIndice` | Latin: *error cum indice* — an error carrying the input position that produced it |
 | `CompletionOrderBounded` | `CompletioLimitata` | Latin: *completio limitata* — bounded stream yielding results as they complete |
+| `Acquirable` | `Possidere` | Latin: *possidere* — to possess; a resource description that can be acquired |
+| `Releasable` | `Dimittere` | Latin: *dimittere* — to release, dismiss |
+| `ScopedResource` | `Possessio` | Latin: *possessio* — the holding of a thing; one acquire/release pair |
+| `BoxedResource` | `PossessioErasa` | Latin: *possessio erasa* — a possession with its type erased behind a box |
+| `ResourcePair` | `PossessioPar` | Latin: *possessio par* — two possessions acquired in order |
+| `ScopeOutcome` | `ExitusPossessionis` | Latin: *exitus possessionis* — the outcome of a possession |
+| `ScopeFailure` | `DefectusPossessionis` | Latin: *defectus possessionis* — why a possession produced no value |
+| `AcquisitionFailure` | `DefectusAcquisitionis` | Latin: *defectus acquisitionis* — a failed acquisition with its cleanup errors |
 | `PathSegment` | `SegmentumViae` | Latin: *segmentum viae* — field or indexed step in an error path |
 | `Sum` | `Aggregatio` | Latin: "aggregation" — collecting into one |
 | `Product` | `Multiplicatio` | Latin: "multiplication" — repeated unity |

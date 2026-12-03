@@ -339,8 +339,11 @@ pub use crate::tracing::{
 
 #[cfg(feature = "async")]
 pub use crate::async_core::{
-    CompletioLimitata as CompletionOrderBounded, ErrorCumIndice as IndexedError, Fibra as Fiber,
-    FibraId as FiberId, FibraStatus as FiberStatus,
+    CompletioLimitata as CompletionOrderBounded, DefectusAcquisitionis as AcquisitionFailure,
+    DefectusPossessionis as ScopeFailure, Dimittere as Releasable, ErrorCumIndice as IndexedError,
+    ExitusPossessionis as ScopeOutcome, Fibra as Fiber, FibraId as FiberId,
+    FibraStatus as FiberStatus, Possessio as ScopedResource, PossessioErasa as BoxedResource,
+    PossessioPar as ResourcePair, Possidere as Acquirable,
 };
 
 // =============================================================================

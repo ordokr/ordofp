@@ -32,6 +32,22 @@ All notable changes to OrdoFP are documented in this file. The format follows
   wake polls every live future (at most `limit`). Tests check the in-flight
   bound, ordering, provenance, cancellation of in-flight work, and real
   tokio timer overlap on a multi-threaded runtime.
+- `async_core::scope`: owned resource scopes, the replacement for `ResAsync`,
+  whose use callback consumes the resource and so never runs its release.
+  `possessio(acquire, release)` (`ScopedResource`) describes a resource;
+  `.zip` composes descriptions; `scoped(resources, async |res| ..)` acquires
+  in order, lends `&mut` to an `AsyncFnOnce` use, then awaits every release
+  in reverse order. A later acquisition failure releases the earlier ones; a
+  failing release does not stop the others; and release errors are returned
+  in `ExitusPossessionis::cleanup` (`ScopeOutcome`) beside the original
+  result, never in place of it. `scoped_cancellable` stops the use on a
+  `TesseraAbrogationis` and the still-running owner drains. Descriptions are
+  unboxed generic values, so `Send` follows the concrete types and local
+  `!Send` scopes need no `'static`. `possessio_boxed` (`BoxedResource`) is
+  the explicit erasure boundary for helpers that must return a spawnable
+  description, because stable Rust cannot state `Send` futures on an opaque
+  `impl Possidere`. Dropping the owner future runs synchronous destructors
+  only; Rust has no async destructor, and the module documents this.
 
 ### Fixed
 
