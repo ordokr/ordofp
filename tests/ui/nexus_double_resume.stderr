@@ -1,0 +1,16 @@
+error[E0382]: use of moved value: `k`
+  --> tests/ui/nexus_double_resume.rs:35:35
+   |
+32 |             FreshOp::Next(k) => {
+   |                           - move occurs because `k` has type `Resume<'_, u32, K>`, which does not implement the `Copy` trait
+33 |                 let _first = k.resume(1);
+   |                                --------- `k` moved due to this method call
+34 |                 // Running the rest of the program a second time is rejected.
+35 |                 Progressus::Perge(k.resume(2))
+   |                                   ^ value used here after move
+   |
+note: `Resume::<'a, X, K>::resume` takes ownership of the receiver `self`, which moves `k`
+  --> core/src/nexus/nucleus.rs
+   |
+   |     pub fn resume(self, response: X) -> K {
+   |                   ^^^^

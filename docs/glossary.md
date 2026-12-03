@@ -46,6 +46,19 @@ This glossary maps OrdoFP's nomenclature to its roots in Catholic scholastic phi
 | `Necessity` | `Necessitas` | Latin: *necessitas* — `Certa` (certain) or `Contingens` (conditional) |
 | `Occurrence` | `Occursus` | Latin: *occursus* — one possible operation found by analysis |
 | `OperationInfo` | `OperatioDescripta` | Latin: *operatio descripta* — a declared operation's kind and arguments |
+| `Program` | `Programma` | Latin: *programma* — a public notice of what is to be done; a Nexus kernel program over an effect row |
+| `Resume` | `Resumptio` | Latin: *resumptio* — taking up again; a one-shot continuation, consumed when called |
+| `BorrowedResume` | `ResumptioMutua` | Latin: *resumptio mutua* — a continuation that receives its response on loan (by reference) |
+| `KernelEffect` | `Effectus` (`nexus::nucleus`) | Latin: *effectus* — an effect's operations, each with at most one continuation |
+| `KernelRow` | `Series` | Latin: *series* — a row, a sequence joined together; the HList of pending effects |
+| `Member` | `Membrum` | Latin: *membrum* — a member; an effect's position in a row |
+| `Here` / `There` | `Hic` / `Illic` | Latin: *hic* "here", *illic* "there" — membership indices |
+| `KernelHandler` | `Tractator` | Latin: *tractator* — one who handles; interprets one effect and removes it from the row |
+| `HandlerStep` | `Progressus` | Latin: *progressus* — going forward: `Perge` (continue) or `Desine` (stop) |
+| `TaggedState` | `Status` | Latin: *status* — condition, state; identified by a tag type |
+| `TaggedReader` | `Lector` | Latin: *lector* — reader; a read-only environment identified by a tag type |
+| `TaggedWriter` | `Scriptor` (`nexus::nucleus`) | Latin: *scriptor* — writer; an append-only log identified by a tag type |
+| `TaggedError` | `Erratum` | Latin: *erratum* — a mistake; failure that drops the continuation |
 | `PathSegment` | `SegmentumViae` | Latin: *segmentum viae* — field or indexed step in an error path |
 | `Sum` | `Aggregatio` | Latin: "aggregation" — collecting into one |
 | `Product` | `Multiplicatio` | Latin: "multiplication" — repeated unity |

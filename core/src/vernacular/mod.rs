@@ -350,6 +350,14 @@ pub use crate::async_core::{
 // Plan Aliases (preview)
 // =============================================================================
 
+#[cfg(feature = "nexus")]
+pub use crate::nexus::nucleus::{
+    Effectus as KernelEffect, Erratum as TaggedError, Hic as Here, Illic as There,
+    Lector as TaggedReader, Membrum as Member, Programma as Program, Progressus as HandlerStep,
+    Resumptio as Resume, ResumptioMutua as BorrowedResume, Scriptor as TaggedWriter,
+    Series as KernelRow, Status as TaggedState, Tractator as KernelHandler,
+};
+
 #[cfg(feature = "plan")]
 pub use crate::plan::{
     Consilium as Plan, Forma as PlanShape, Necessitas as Necessity, Occursus as Occurrence,

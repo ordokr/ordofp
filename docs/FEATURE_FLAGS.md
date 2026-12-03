@@ -25,7 +25,7 @@ additive — any combination is valid.
 | `gpu-wgpu` | wgpu GPU backend | `par` | ❌ | Advanced (opt-in) |
 | `gpu-buffer-pool` | Buffer reuse optimization | `par`, `gpu-wgpu` | ❌ | Advanced (opt-in) |
 | `transformers-cps` | CPS (Church-encoded) transformers | `alloc` | ❌ | Mature |
-| `nexus` | Specialized computations and generic effect scaffolding | `alloc` | ❌ | Experimental |
+| `nexus` | Executable one-shot effect kernel (`nexus::nucleus`), specialized computations, older generic scaffolding | `alloc` | ❌ | Experimental |
 | `plan` | Inspectable selective plans (`Consilium`): a non-executing analyzer and a handler-driven executor | `alloc` | ❌ | Preview |
 | `alloc-mimalloc` | Opt-in mimalloc for this repo's own perf-driver binaries (`e2e_workload`); the library never sets a global allocator. | — | ❌ | Maintainer/perf tooling |
 | `dependent` | Dependent-type experiments. Off by default; no downstream consumers. | — | ❌ | Experimental |
@@ -56,10 +56,18 @@ finalizers can also be skipped by cancellation. Dropping a future does not
 execute asynchronous cleanup, scopes included.
 See [the async guide](async.md#execution-and-cleanup-limits).
 
-`nexus` remains experimental. Specialized state, reader and error computations
-are executable; generic operations in `nexus::effect` include panic stubs.
-Rows track declared effect categories, and `optim::purity::Assert*` markers do
-not check their associated booleans or prove callback purity/termination.
+`nexus` remains experimental. `nexus::nucleus` is the executable general
+path: programs over an `HList` row of effects, one handler per effect, `run`
+only once the row is empty, and one-shot continuations; a missing handler or a
+double resumption does not compile. Built-in State, Reader, Writer and Error
+effects are identified by tag types, so two states of the same Rust type stay
+distinct. It is a boxed reference interpreter: programs are `!Send`,
+right-nested loops run in constant stack, eagerly built left-nested `and_then`
+chains do not, and no optimized transport has been selected. Specialized
+state, reader and error computations are executable; the older generic
+operations in `nexus::effect` include panic stubs. Rows track operations made
+through the API, and `optim::purity::Assert*` markers do not check their
+associated booleans or prove callback purity/termination.
 See [the effects guide](guide.md#effects-system).
 
 `plan` is a preview. Its analysis is complete by construction for the

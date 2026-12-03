@@ -77,6 +77,30 @@ All notable changes to OrdoFP are documented in this file. The format follows
   with its `select` definition, comparing results and operation traces. The
   `plan_account` example validates business accounts against a file-backed
   registry and an in-memory one.
+- `nexus::nucleus` (feature `nexus`): an executable one-shot effect kernel.
+  A `Programma` (`Program`) over an `HList` row of effects is a value or one
+  request with one continuation. Each handler (`Tractator`, `KernelHandler`)
+  removes its effect from the row, and `run` exists only for the empty row,
+  so a missing handler does not compile. Continuations (`Resumptio`,
+  `Resume`) are consumed when resumed, so resuming twice does not compile.
+  Both cases are covered by compile-fail doctests and trybuild tests.
+  Built-in `Status`, `Lector`, `Scriptor` and `Erratum` (State, Reader,
+  Writer, Error) take a tag type, so two states of the same Rust type are
+  distinct requirements. User-defined effects implement `Effectus`.
+  Tests check:
+  - state/error ordering in both handler orders against a direct reference
+    model (property test);
+  - non-`Clone` state and environments, and borrowed captures;
+  - that an error drops its continuation without running it;
+  - a 200k-step right-nested loop on a 256 KiB stack.
+  The `nexus_kv` example runs one transfer program under file-backed and
+  in-memory handlers and compares results, traces and stored data. This is a
+  boxed reference interpreter: programs are `!Send`, eagerly built
+  left-nested `and_then` chains are not stack-safe, and the optimized
+  transport comparison is still open. The older generic `nexus::effect`
+  operations still contain panic stubs.
+- The `plan_account` and `nexus_kv` examples set `test = true`, so their
+  interpreter-agreement tests run in the workspace test step.
 
 ### Fixed
 
