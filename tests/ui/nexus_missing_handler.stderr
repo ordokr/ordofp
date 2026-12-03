@@ -1,7 +1,0 @@
-error[E0599]: no method named `run` found for enum `Program<'_, Coniunctio<Status<Count, u8>, Nihil>, (u8, Vec<u8>)>` in the current scope
-  --> tests/ui/nexus_missing_handler.rs:12:50
-   |
-12 |     let _ = Scriptor::<Log, u8>::handle(program).run();
-   |                                                  ^^^ method not found in `Program<'_, Coniunctio<Status<Count, u8>, Nihil>, (u8, Vec<u8>)>`
-   |
-   = note: the method was found for `Program<'a, Nihil, A>`

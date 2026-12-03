@@ -83,7 +83,8 @@ All notable changes to OrdoFP are documented in this file. The format follows
   removes its effect from the row, and `run` exists only for the empty row,
   so a missing handler does not compile. Continuations (`Resumptio`,
   `Resume`) are consumed when resumed, so resuming twice does not compile.
-  Both cases are covered by compile-fail doctests and trybuild tests.
+  Both cases are covered by compile-fail doctests that check the error
+  code, and double resumption inside a handler also has a trybuild case.
   Built-in `Status`, `Lector`, `Scriptor` and `Erratum` (State, Reader,
   Writer, Error) take a tag type, so two states of the same Rust type are
   distinct requirements. User-defined effects implement `Effectus`.
