@@ -6,6 +6,19 @@ All notable changes to OrdoFP are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `optics::AspectusTotalis` (English `TotalLens`): one contract for a total
+  lens and every composition of total lenses. `Aspectus`, `ComposedAspectus`
+  and shared references implement it; `.then(inner)` returns an
+  `AspectusCompositus` (`ComposedTotalLens`) that implements it again, so
+  `modify_option` / `modify_result` / `modify_validated` and further
+  composition survive at any depth. Composite updates run through the outer
+  lens's own modifier, so each level reads its focus once however the chain is
+  nested, and a failed callback runs no setter. Tests check `GetSet`, `SetGet`,
+  `SetSet` and associativity at depths one to four. Prisms, affine traversals
+  and traversals keep their own types and laws.
+
 ### Fixed
 
 - Composed resources no longer leak on a panic. `async_core::res::{zip_res,

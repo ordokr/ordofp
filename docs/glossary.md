@@ -38,6 +38,8 @@ This glossary maps OrdoFP's nomenclature to its roots in Catholic scholastic phi
 | `Last` | `Ultimus` | Latin: "last/ultimate" — *finis ultimus* |
 | `Endo` | `Reflexio` | Latin: "bending back" — self-referential morphism |
 | `Lens` | `Aspectus` | Latin: "view/sight" — *aspectus mentis* |
+| `TotalLens` | `AspectusTotalis` | Latin: "whole view" — the contract shared by a lens and every composition of lenses |
+| `ComposedTotalLens` | `AspectusCompositus` | Latin: "composed view" — two total lenses joined, itself composable again |
 | `Prism` | `Divisio` | Latin: "division" — division of cases |
 | `Iso` | `Aequivalentia` | Latin: "equivalence" — mutual convertibility |
 | `Traversal` | `Iteratio` | Latin: "iteration" — *actus repetendi* |
@@ -132,6 +134,8 @@ Optics provide *aspectus* (sight) into immutable structures:
 | Type | Purpose | Scholastic Parallel |
 |------|---------|---------------------|
 | `Aspectus` | Focus on product fields | *Aspectus* — the mind's gaze upon particulars |
+| `AspectusTotalis` | Total-lens contract; composition at any depth keeps fallible modifiers | *Totalis* — the whole, nothing of the focus missing |
+| `AspectusCompositus` | Composition of two total lenses | *Compositus* — put together from parts |
 | `Divisio` | Focus on sum variants | *Divisio* — distinguishing cases |
 | `Aequivalentia` | Bidirectional isomorphism | *Convertibilitas* — mutual entailment |
 | `Iteratio` | Focus on multiple elements | *Iteratio* — the act of repeating |

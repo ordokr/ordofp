@@ -206,7 +206,9 @@ pub use crate::optics::{
     // Lens (Aspectus)
     Aspectus as Lens,
     AspectusAd as AtLens,
+    AspectusCompositus as ComposedTotalLens,
     AspectusRef as LensRef,
+    AspectusTotalis as TotalLens,
     ComposedAequivalentia as ComposedIso,
     ComposedAspectus as ComposedLens,
     ComposedDivisio as ComposedPrism,

@@ -111,12 +111,13 @@ pub use crate::datatypes::Unitas as Unit;
 // =============================================================================
 
 pub use crate::optics::{
-    Aequivalentia, AequivalentiaRef, Aspectus, AspectusRef, Divisio, DivisioRef, Iteratio,
-    aequivalentia, aspectus, divisio,
+    Aequivalentia, AequivalentiaRef, Aspectus, AspectusRef, AspectusTotalis, Divisio, DivisioRef,
+    Iteratio, aequivalentia, aspectus, divisio,
 };
 // English aliases
 pub use crate::optics::Aequivalentia as Iso;
 pub use crate::optics::Aspectus as Lens;
+pub use crate::optics::AspectusTotalis as TotalLens;
 pub use crate::optics::Divisio as Prism;
 pub use crate::optics::Iteratio as Traversal;
 pub use crate::optics::aequivalentia as iso;
