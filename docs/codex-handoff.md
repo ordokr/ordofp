@@ -167,16 +167,23 @@ After the maintenance tranche is reviewed, advance through these independent
 checkpoints from the full plan:
 
 1. 0.2.0 core validation, checked domain reconstruction, ownership, and optics.
+   **Done** (optics: `AspectusTotalis`).
 2. Bounded async execution and a resource-owning scope with explicit cancellation
-   and cleanup contracts.
+   and cleanup contracts. **Done** (`async_core::bounded`, `async_core::scope`).
 3. Consuming persistent updates, admitted on unique/shared snapshot correctness
-   and measured workload results.
+   and measured workload results. **Done for `Seq` and `OrdMap`.**
 4. A functioning one-shot Nexus kernel with real and test interpreters,
-   compile-fail coverage, and explicit residual requirements.
+   compile-fail coverage, and explicit residual requirements. **Done as an
+   experimental reference interpreter** (`nexus::nucleus`); transport selection
+   is open.
 5. An optional first-order selective Plan preview whose analyzer executes no
-   operation nodes and whose executor skips unselected branches.
+   operation nodes and whose executor skips unselected branches. **Done**
+   (`plan`).
 6. Release-candidate consumer, feature-matrix, semver/migration, packaging, and
-   performance evidence.
+   performance evidence. **Next.**
+
+Status details and remaining gaps:
+[next-release-plan.md](next-release-plan.md#implementation-status-2026-12-03).
 
 Nexus and Plan promotion must not block the otherwise releasable core. Typed
 deltas, broader effect parallelism, and backend changes remain later experiments

@@ -6,6 +6,29 @@
 - **First implementation task:** [Codex handoff](codex-handoff.md).
 - **Evidence status:** Source inspection and primary-source research. The planning pass did not compile Rust, run tests, or produce benchmark results.
 
+## Implementation status (2026-12-03)
+
+Additive work on these checkpoints landed in `a4635ba`..`6a7a550`; no existing
+public signature changed. Measured numbers are in `CHANGELOG.md`.
+
+| Checkpoint | Status | Evidence | Still open |
+| --- | --- | --- | --- |
+| Optics across composition | Done | `AspectusTotalis::then` (`TotalLens`); lens laws and associativity at depths 1–4; failed updates preserve the source; one focus read per level | None for this checkpoint |
+| Bounded async | Done | `async_core::bounded`; multi-thread tokio test never exceeds the limit (4 live) and overlaps timers; deterministic accumulate-all order; fail-fast tested | Policies beyond fail-fast and accumulate-all |
+| Resource scope | Done | `async_core::scope`; success, use failure, partial acquisition, cross-task cooperative cancellation and cleanup errors exercised; spawnable through `possessio_boxed` | Drop/panic during polling still cannot run async cleanup |
+| Consuming persistent updates | Done for `Seq` and `OrdMap` | Clone counts: zero when unique, O(log n) when shared; model checks with retained snapshots; one paired timing run | `OrdSet` and other structures; imbl/rpds comparison |
+| Nexus | Kernel admitted as an experimental reference interpreter | `nexus::nucleus`; missing handler (E0599) and double resume (E0382) fail to compile; both handler orders match a direct reference model (property test); file-backed and in-memory handlers agree on results, traces and data (`nexus_kv`) | Optimized transport comparison; `Send` programs; stack safety for eagerly built left-nested binds; removing the old `nexus::effect` stubs |
+| Plan | Preview | `plan`; `analyze(&self)` has no handlers and performs nothing; unselected branches do not run; selective laws; `plan_account` interpreters agree | Promotion decision |
+| 0.2.0 release candidate | Not started | — | Flagship batch importer, semver check, `cargo package`, downstream builds, `perf-guard`, version metadata |
+
+Canonical gate at `6a7a550`: every `cargo run -p xtask -- all` step passed.
+The run stopped at `deny` only because `cargo-deny` was not installed; after
+installing it, `deny`, `wasm` and `matrix` (13 feature combinations, including
+`nexus` and `plan`) were run as separate steps on the same commit. Workspace
+tests with all features: 5,782 passed, 0 failed, 22 ignored. `deny`
+reported duplicate-version warnings only. Not run: `deep` (Miri, fuzz),
+`perf-guard`, `semver`, `cargo package`.
+
 ## Verification context at handoff
 
 At handoff preparation, the implementation head matched the research baseline.
