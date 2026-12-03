@@ -30,5 +30,20 @@ reset.
 - `dependent`, `quantitative`, `rows`, `distributed`, `supervision`, and
   `ffi` are off-by-default; enable the matching feature to restore access.
 
+## Replacement paths in the unreleased tranche
+
+These additions sit beside the older APIs; nothing below removes or changes an
+existing signature. Prefer the new path for new code.
+
+| Older path | Replacement | What changes for you |
+| --- | --- | --- |
+| `ComposedAspectus` (cannot be composed again) | `AspectusTotalis::then` (`TotalLens`) | Arbitrary-depth composition; fallible modifiers at every depth |
+| `TraversableAsyncParallel::traverse_async_par` (awaits sequentially) | `async_core::bounded::{traverse_bounded, try_traverse_bounded, validate_bounded}` | Real concurrency inside one task with a `NonZeroUsize` limit |
+| `ResAsync` (never runs its release) | `async_core::scope::{scoped, scoped_cancellable}` | Every release is awaited, including after failures and cancellation; cleanup errors are returned |
+| `Seq` / `OrdMap` updates through `&self` in loops | Consuming `Seq` updates, `OrdMap::{insert_owned, remove_owned, adjust}` | Uniquely owned nodes are edited in place; shared snapshots are unchanged |
+| `nexus::effect::{get, put, modify, ask, asks, err}` (panic stubs) | `nexus::nucleus` | An executable kernel; handle every effect, then `run` |
+
+The release that removes the superseded internals will list them here.
+
 For the canonical feature matrix see `docs/FEATURE_FLAGS.md`; for the API
 reference see `docs/reference.md`; for terminology see `docs/glossary.md`.
