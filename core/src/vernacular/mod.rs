@@ -338,7 +338,10 @@ pub use crate::tracing::{
 // =============================================================================
 
 #[cfg(feature = "async")]
-pub use crate::async_core::{Fibra as Fiber, FibraId as FiberId, FibraStatus as FiberStatus};
+pub use crate::async_core::{
+    CompletioLimitata as CompletionOrderBounded, ErrorCumIndice as IndexedError, Fibra as Fiber,
+    FibraId as FiberId, FibraStatus as FiberStatus,
+};
 
 // =============================================================================
 // Comonad Aliases

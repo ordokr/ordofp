@@ -548,10 +548,16 @@ mod tests {
         let cases: [Case<'_>; 6] = [
             ("left set", &|s| left.set(s, 2)),
             ("left modify", &|s| left.modify(s, |x| x + 1)),
-            ("left modify_option", &|s| left.modify_option(s, Some).unwrap()),
-            ("left modify_result", &|s| left.modify_result(s, Ok::<_, ()>).unwrap()),
+            ("left modify_option", &|s| {
+                left.modify_option(s, Some).unwrap()
+            }),
+            ("left modify_result", &|s| {
+                left.modify_result(s, Ok::<_, ()>).unwrap()
+            }),
             ("right set", &|s| right.set(s, 2)),
-            ("right modify_result", &|s| right.modify_result(s, Ok::<_, ()>).unwrap()),
+            ("right modify_result", &|s| {
+                right.modify_result(s, Ok::<_, ()>).unwrap()
+            }),
         ];
         for (name, run) in cases {
             outer_gets.set(0);

@@ -18,6 +18,20 @@ All notable changes to OrdoFP are documented in this file. The format follows
   nested, and a failed callback runs no setter. Tests check `GetSet`, `SetGet`,
   `SetSet` and associativity at depths one to four. Prisms, affine traversals
   and traversals keep their own types and laws.
+- `async_core::bounded`: bounded concurrent traversal inside one task, with a
+  `NonZeroUsize` limit and no spawning, runtime or `Send + 'static`
+  requirement. `traverse_bounded` returns outputs in input order;
+  `validate_bounded` evaluates every input and returns every error in input
+  order; `try_traverse_bounded` stops admitting input at the first observed
+  failure, drops the remaining in-flight futures and returns
+  `ErrorCumIndice { index, error }` (`IndexedError`); and
+  `completion_order_bounded` is a `Stream` of `(input index, output)` in
+  completion order. Inputs are admitted lazily, so an unbounded iterator is
+  fine when the consumer stops early. Built on `futures-core` only, with no
+  new dependency and no `unsafe`. Each admitted future is boxed once and a
+  wake polls every live future (at most `limit`). Tests check the in-flight
+  bound, ordering, provenance, cancellation of in-flight work, and real
+  tokio timer overlap on a multi-threaded runtime.
 
 ### Fixed
 

@@ -16,6 +16,7 @@
 //! - [`Futurus`] - A monadic wrapper around `Future` with FP operations
 //! - [`Flumen`] - A monadic wrapper around `Stream` with FP operations
 //! - [`TraversableAsync`] - Async traversal of data structures
+//! - [`bounded`] - Bounded concurrent traversal inside one task (no spawning)
 //!
 //! # Scholastic Naming
 //!
@@ -68,6 +69,7 @@
 //! ```
 
 mod applicative_async;
+pub mod bounded;
 pub mod fibra;
 mod flumen;
 #[cfg(feature = "fusion")]
@@ -86,6 +88,12 @@ pub mod scheduler;
 pub mod zio;
 
 pub use applicative_async::{ApplicatioAsync, ApplicatioAsyncMut};
+#[cfg(feature = "Probatum")]
+pub use bounded::validate_bounded;
+pub use bounded::{
+    CompletioLimitata, ErrorCumIndice, completion_order_bounded, traverse_bounded,
+    try_traverse_bounded,
+};
 pub use fibra::{
     Fibra, FibraAmbitus, FibraError, FibraExitus, FibraId, FibraManubrium, FibraStatus, certamen,
     certamen_multi, deficere, fibra, furca, par, par_omnes, par_sequence, purus, race, sequence,

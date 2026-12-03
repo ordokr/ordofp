@@ -29,6 +29,8 @@ This glossary maps OrdoFP's nomenclature to its roots in Catholic scholastic phi
 | `NonEmptyErrors` | `ErroresNonVacui` | Latin: *errores non vacui* — nonempty accumulated validation errors |
 | `EmptyErrors` | `ErroresVacui` | Latin: *errores vacui* — rejection of an empty invalid-error input |
 | `Located` | `Locatus` | Latin: *locatus* — typed error with an owned structural location |
+| `IndexedError` | `ErrorCumIndice` | Latin: *error cum indice* — an error carrying the input position that produced it |
+| `CompletionOrderBounded` | `CompletioLimitata` | Latin: *completio limitata* — bounded stream yielding results as they complete |
 | `PathSegment` | `SegmentumViae` | Latin: *segmentum viae* — field or indexed step in an error path |
 | `Sum` | `Aggregatio` | Latin: "aggregation" — collecting into one |
 | `Product` | `Multiplicatio` | Latin: "multiplication" — repeated unity |
