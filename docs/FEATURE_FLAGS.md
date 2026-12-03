@@ -26,6 +26,7 @@ additive — any combination is valid.
 | `gpu-buffer-pool` | Buffer reuse optimization | `par`, `gpu-wgpu` | ❌ | Advanced (opt-in) |
 | `transformers-cps` | CPS (Church-encoded) transformers | `alloc` | ❌ | Mature |
 | `nexus` | Specialized computations and generic effect scaffolding | `alloc` | ❌ | Experimental |
+| `plan` | Inspectable selective plans (`Consilium`): a non-executing analyzer and a handler-driven executor | `alloc` | ❌ | Preview |
 | `alloc-mimalloc` | Opt-in mimalloc for this repo's own perf-driver binaries (`e2e_workload`); the library never sets a global allocator. | — | ❌ | Maintainer/perf tooling |
 | `dependent` | Dependent-type experiments. Off by default; no downstream consumers. | — | ❌ | Experimental |
 | `quantitative` | Multiplicity markers. Enabled transitively by `async` (effects subsystem uses it). | — | ❌ | Experimental |
@@ -39,23 +40,32 @@ Maturity labels are public guidance:
 - **Mixed**: working APIs alongside the explicit execution and lifecycle limits below.
 - **Advanced (opt-in)**: stable APIs with heavier platform/perf constraints.
 - **Experimental**: roadmap/research surface, off-by-default.
+- **Preview**: a small, tested surface whose API may still change before it is promoted.
 
 ## Async and Nexus maturity boundaries
 
 `async` includes working future/stream wrappers, but the feature label is not
 an async cleanup guarantee. `TraversableAsyncParallel::traverse_async_par` for
-Vec awaits sequentially. `ResAsync` stores but never invokes its release
-callback. `bracket_async` releases on ordinary completion only; dropping or
-panicking while polling can skip release. Fiber finalizers can also be skipped
-by cancellation. Dropping a future does not execute asynchronous cleanup.
+Vec awaits sequentially; `async_core::bounded` provides concurrent traversal
+inside one task with an explicit `NonZeroUsize` limit. `ResAsync` stores but
+never invokes its release callback; `async_core::scope` is the owned-scope
+replacement that awaits every release on success, use failure, partial
+acquisition and cooperative cancellation. `bracket_async` releases on ordinary
+completion only; dropping or panicking while polling can skip release. Fiber
+finalizers can also be skipped by cancellation. Dropping a future does not
+execute asynchronous cleanup, scopes included.
 See [the async guide](async.md#execution-and-cleanup-limits).
 
 `nexus` remains experimental. Specialized state, reader and error computations
 are executable; generic operations in `nexus::effect` include panic stubs.
 Rows track declared effect categories, and `optim::purity::Assert*` markers do
 not check their associated booleans or prove callback purity/termination.
-See [the effects guide](guide.md#effects-system). General Nexus execution,
-bounded traversal and owned resource scopes remain independently gated work.
+See [the effects guide](guide.md#effects-system).
+
+`plan` is a preview. Its analysis is complete by construction for the
+first-order requests a plan declares, reports conditional operations as
+possible rather than certain, and never performs an operation. Closures given
+to `map` and `select` stay opaque, and analysis is metadata, not a sandbox.
 
 ## Recommended Feature Sets
 
@@ -78,7 +88,7 @@ features = [
     "async", "tokio", "fusion",
     "linear",
     "par", "rayon", "gpu-wgpu", "gpu-buffer-pool",
-    "transformers-cps", "nexus",
+    "transformers-cps", "nexus", "plan",
     "alloc-mimalloc",
     "dependent", "quantitative", "rows", "distributed", "supervision", "ffi",
 ]

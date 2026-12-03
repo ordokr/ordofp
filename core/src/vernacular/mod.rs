@@ -347,6 +347,16 @@ pub use crate::async_core::{
 };
 
 // =============================================================================
+// Plan Aliases (preview)
+// =============================================================================
+
+#[cfg(feature = "plan")]
+pub use crate::plan::{
+    Consilium as Plan, Forma as PlanShape, Necessitas as Necessity, Occursus as Occurrence,
+    OperatioDescripta as OperationInfo, Petitio as Request, Responsor as RequestHandler,
+};
+
+// =============================================================================
 // Comonad Aliases
 // =============================================================================
 

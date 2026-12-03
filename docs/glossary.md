@@ -39,6 +39,13 @@ This glossary maps OrdoFP's nomenclature to its roots in Catholic scholastic phi
 | `ScopeOutcome` | `ExitusPossessionis` | Latin: *exitus possessionis* — the outcome of a possession |
 | `ScopeFailure` | `DefectusPossessionis` | Latin: *defectus possessionis* — why a possession produced no value |
 | `AcquisitionFailure` | `DefectusAcquisitionis` | Latin: *defectus acquisitionis* — a failed acquisition with its cleanup errors |
+| `Plan` | `Consilium` | Latin: *consilium* — counsel, a plan deliberated before acting (ST I-II q.14) |
+| `Request` | `Petitio` | Latin: *petitio* — a request, the thing asked for |
+| `RequestHandler` | `Responsor` | Latin: *responsor* — one who answers |
+| `PlanShape` | `Forma` | Latin: *forma* — the shape that analysis reads |
+| `Necessity` | `Necessitas` | Latin: *necessitas* — `Certa` (certain) or `Contingens` (conditional) |
+| `Occurrence` | `Occursus` | Latin: *occursus* — one possible operation found by analysis |
+| `OperationInfo` | `OperatioDescripta` | Latin: *operatio descripta* — a declared operation's kind and arguments |
 | `PathSegment` | `SegmentumViae` | Latin: *segmentum viae* — field or indexed step in an error path |
 | `Sum` | `Aggregatio` | Latin: "aggregation" — collecting into one |
 | `Product` | `Multiplicatio` | Latin: "multiplication" — repeated unity |

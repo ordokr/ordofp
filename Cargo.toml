@@ -114,6 +114,8 @@ gpu-wgpu = ["par", "ordofp_core/gpu-wgpu"]
 gpu-buffer-pool = ["par", "gpu-wgpu", "ordofp_core/gpu-buffer-pool"]
 transformers-cps = ["alloc", "ordofp_core/transformers-cps"]
 nexus = ["ordofp_core/nexus"]
+# Inspectable selective plans (preview)
+plan = ["ordofp_core/plan"]
 
 # Advanced research modules, gated off-by-default. Each
 # forwards to the same-named core feature, which implies alloc. `async`/`tokio`/
@@ -249,6 +251,11 @@ required-features = ["Probatum"]
 [[example]]
 name = "checked_optic_update"
 required-features = ["Probatum"]
+
+# Inspectable selective plan: analysis plus file-backed and in-memory runs.
+[[example]]
+name = "plan_account"
+required-features = ["plan"]
 
 # =============================================================================
 # Profile Optimizations (Nightly-specific)

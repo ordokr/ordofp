@@ -109,6 +109,11 @@ pub mod par;
 #[cfg(feature = "nexus")]
 pub mod nexus;
 
+// Inspectable selective plans (preview)
+// Requires the "plan" feature flag (which implies "alloc")
+#[cfg(feature = "plan")]
+pub mod plan;
+
 // Linear types module (OrdoFP 3.0)
 // Requires the "linear" feature flag
 #[cfg(feature = "linear")]

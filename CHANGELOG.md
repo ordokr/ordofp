@@ -64,6 +64,19 @@ All notable changes to OrdoFP are documented in this file. The format follows
   unshared, O(log n) clones when shared, and model equivalence with
   randomly retained snapshots and AVL invariants. `OrdSet` and the other
   structures are unchanged.
+- `plan` feature (preview): `Consilium` (`Plan`), inspectable programs built
+  from selective functors. A plan declares first-order requests (`Petitio`)
+  as data. `analyze()` takes `&self`, has no handlers, and lists every
+  possible operation, marking each `Certa` or `Contingens` with the
+  operations that decide it. `run` / `run_traced` perform only the selected
+  branches through caller-supplied `Responsor` handlers, so the same plan
+  runs under real and in-memory interpreters. It offers `pure`, `perform`,
+  `map`, `zip`, `map2`, `then`, `all`, `select`, `branch`, `if_then_else`
+  and `when`, and deliberately no `flat_map`. Tests check the selective
+  identity, distributivity and associativity laws, and that `branch` agrees
+  with its `select` definition, comparing results and operation traces. The
+  `plan_account` example validates business accounts against a file-backed
+  registry and an in-memory one.
 
 ### Fixed
 
