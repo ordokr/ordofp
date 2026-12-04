@@ -217,6 +217,7 @@ mod iso;
 mod lens;
 mod prism;
 pub mod profunctor;
+pub mod total;
 /// Iteratio (traversal) optics: focus on zero-or-more elements of a
 /// structure at once, for bulk get/modify.
 pub mod traversal;
@@ -228,6 +229,7 @@ pub use iso::{
 };
 pub use lens::{Aspectus, AspectusRef, ComposedAspectus, ComposedAspectusRef, aspectus};
 pub use prism::{ComposedDivisio, Divisio, DivisioRef, divisio};
+pub use total::{AspectusCompositus, AspectusTotalis};
 pub use traversal::Iteratio;
 
 // Profunctor optics exports

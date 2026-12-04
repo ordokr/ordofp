@@ -72,6 +72,8 @@ gpu-wgpu = ["par", "std", "dep:wgpu", "dep:bytemuck"]
 gpu-buffer-pool = ["gpu-wgpu"]
 transformers-cps = ["alloc"]
 nexus = ["alloc"]
+# Inspectable selective plans (preview): analysis + execution interpreters.
+plan = ["alloc"]
 
 # Advanced research modules, gated off-by-default so they don't compile into
 # every `alloc` build (none have downstream consumers).

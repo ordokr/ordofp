@@ -29,6 +29,36 @@ This glossary maps OrdoFP's nomenclature to its roots in Catholic scholastic phi
 | `NonEmptyErrors` | `ErroresNonVacui` | Latin: *errores non vacui* — nonempty accumulated validation errors |
 | `EmptyErrors` | `ErroresVacui` | Latin: *errores vacui* — rejection of an empty invalid-error input |
 | `Located` | `Locatus` | Latin: *locatus* — typed error with an owned structural location |
+| `IndexedError` | `ErrorCumIndice` | Latin: *error cum indice* — an error carrying the input position that produced it |
+| `CompletionOrderBounded` | `CompletioLimitata` | Latin: *completio limitata* — bounded stream yielding results as they complete |
+| `Acquirable` | `Possidere` | Latin: *possidere* — to possess; a resource description that can be acquired |
+| `Releasable` | `Dimittere` | Latin: *dimittere* — to release, dismiss |
+| `ScopedResource` | `Possessio` | Latin: *possessio* — the holding of a thing; one acquire/release pair |
+| `BoxedResource` | `PossessioErasa` | Latin: *possessio erasa* — a possession with its type erased behind a box |
+| `ResourcePair` | `PossessioPar` | Latin: *possessio par* — two possessions acquired in order |
+| `ScopeOutcome` | `ExitusPossessionis` | Latin: *exitus possessionis* — the outcome of a possession |
+| `ScopeFailure` | `DefectusPossessionis` | Latin: *defectus possessionis* — why a possession produced no value |
+| `AcquisitionFailure` | `DefectusAcquisitionis` | Latin: *defectus acquisitionis* — a failed acquisition with its cleanup errors |
+| `Plan` | `Consilium` | Latin: *consilium* — counsel, a plan deliberated before acting (ST I-II q.14) |
+| `Request` | `Petitio` | Latin: *petitio* — a request, the thing asked for |
+| `RequestHandler` | `Responsor` | Latin: *responsor* — one who answers |
+| `PlanShape` | `Forma` | Latin: *forma* — the shape that analysis reads |
+| `Necessity` | `Necessitas` | Latin: *necessitas* — `Certa` (certain) or `Contingens` (conditional) |
+| `Occurrence` | `Occursus` | Latin: *occursus* — one possible operation found by analysis |
+| `OperationInfo` | `OperatioDescripta` | Latin: *operatio descripta* — a declared operation's kind and arguments |
+| `Program` | `Programma` | Latin: *programma* — a public notice of what is to be done; a Nexus kernel program over an effect row |
+| `Resume` | `Resumptio` | Latin: *resumptio* — taking up again; a one-shot continuation, consumed when called |
+| `BorrowedResume` | `ResumptioMutua` | Latin: *resumptio mutua* — a continuation that receives its response on loan (by reference) |
+| `KernelEffect` | `Effectus` (`nexus::nucleus`) | Latin: *effectus* — an effect's operations, each with at most one continuation |
+| `KernelRow` | `Series` | Latin: *series* — a row, a sequence joined together; the HList of pending effects |
+| `Member` | `Membrum` | Latin: *membrum* — a member; an effect's position in a row |
+| `Here` / `There` | `Hic` / `Illic` | Latin: *hic* "here", *illic* "there" — membership indices |
+| `KernelHandler` | `Tractator` | Latin: *tractator* — one who handles; interprets one effect and removes it from the row |
+| `HandlerStep` | `Progressus` | Latin: *progressus* — going forward: `Perge` (continue) or `Desine` (stop) |
+| `TaggedState` | `Status` | Latin: *status* — condition, state; identified by a tag type |
+| `TaggedReader` | `Lector` | Latin: *lector* — reader; a read-only environment identified by a tag type |
+| `TaggedWriter` | `Scriptor` (`nexus::nucleus`) | Latin: *scriptor* — writer; an append-only log identified by a tag type |
+| `TaggedError` | `Erratum` | Latin: *erratum* — a mistake; failure that drops the continuation |
 | `PathSegment` | `SegmentumViae` | Latin: *segmentum viae* — field or indexed step in an error path |
 | `Sum` | `Aggregatio` | Latin: "aggregation" — collecting into one |
 | `Product` | `Multiplicatio` | Latin: "multiplication" — repeated unity |
@@ -38,6 +68,8 @@ This glossary maps OrdoFP's nomenclature to its roots in Catholic scholastic phi
 | `Last` | `Ultimus` | Latin: "last/ultimate" — *finis ultimus* |
 | `Endo` | `Reflexio` | Latin: "bending back" — self-referential morphism |
 | `Lens` | `Aspectus` | Latin: "view/sight" — *aspectus mentis* |
+| `TotalLens` | `AspectusTotalis` | Latin: "whole view" — the contract shared by a lens and every composition of lenses |
+| `ComposedTotalLens` | `AspectusCompositus` | Latin: "composed view" — two total lenses joined, itself composable again |
 | `Prism` | `Divisio` | Latin: "division" — division of cases |
 | `Iso` | `Aequivalentia` | Latin: "equivalence" — mutual convertibility |
 | `Traversal` | `Iteratio` | Latin: "iteration" — *actus repetendi* |
@@ -132,6 +164,8 @@ Optics provide *aspectus* (sight) into immutable structures:
 | Type | Purpose | Scholastic Parallel |
 |------|---------|---------------------|
 | `Aspectus` | Focus on product fields | *Aspectus* — the mind's gaze upon particulars |
+| `AspectusTotalis` | Total-lens contract; composition at any depth keeps fallible modifiers | *Totalis* — the whole, nothing of the focus missing |
+| `AspectusCompositus` | Composition of two total lenses | *Compositus* — put together from parts |
 | `Divisio` | Focus on sum variants | *Divisio* — distinguishing cases |
 | `Aequivalentia` | Bidirectional isomorphism | *Convertibilitas* — mutual entailment |
 | `Iteratio` | Focus on multiple elements | *Iteratio* — the act of repeating |

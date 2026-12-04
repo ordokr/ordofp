@@ -55,8 +55,9 @@ Neither error changes the source `CheckedBatch`.
   additional error. Do not claim that arbitrary cross-field errors accumulate.
 - **State guarantees:** invalid input and invalid cross-field values never
   become published domain objects, and a failure leaves the borrowed source
-  unchanged. The current composed lens still only composes two total lenses;
-  arbitrary-depth optic representation is a separate design issue.
+  unchanged. `ComposedAspectus` composes two total lenses; the
+  `AspectusTotalis` (`TotalLens`) contract added afterwards composes any
+  depth with `.then(..)` and keeps every fallible modifier at each level.
 - **Validation evidence:** unit tests count checked-constructor invocations,
   exercise non-Clone errors, and check order preservation. The example tests
   valid, parse-failed, and invariant-failed nested updates. The full gate,

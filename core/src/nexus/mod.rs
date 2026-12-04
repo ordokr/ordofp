@@ -5,13 +5,21 @@
 //!
 //! # Maturity
 //!
-//! This is an experimental surface. Specialized `StatefulComputation`,
-//! `ReaderComputation` and `ErrorComputation` in `effects` execute their
-//! respective operations. Generic
-//! `get`, `put`, `ask` and error operations in `effect` contain panic stubs;
-//! they are not an executable general effect interpreter. Row bitmasks track
-//! declared categories, not arbitrary effects inside Rust callbacks. The
-//! `optim::purity::Assert*` constructors are metadata markers, not proofs.
+//! This is an experimental surface. The executable general path is
+//! [`nucleus`]: programs over an `HList` row of effects, handlers that remove
+//! one effect each, `run` only for the empty row, and one-shot continuations
+//! (missing handlers and double resumption are compile errors). It is a boxed
+//! reference interpreter, `!Send`, with built-in tagged State, Reader, Writer
+//! and Error effects plus user-defined effects; an optimized transport has not
+//! been selected.
+//!
+//! Specialized `StatefulComputation`, `ReaderComputation` and
+//! `ErrorComputation` in `effects` execute their respective operations. The
+//! older generic `get`, `put`, `ask` and error operations in `effect` (and
+//! `Eff`) contain panic stubs; they are not an executable interpreter — use
+//! [`nucleus`] instead. Row bitmasks track declared categories, not arbitrary
+//! effects inside Rust callbacks. The `optim::purity::Assert*` constructors
+//! are metadata markers, not proofs.
 //!
 //! # Design Philosophy
 //!
@@ -100,6 +108,9 @@ mod row;
 
 // Effect types
 pub mod effects;
+
+// Executable one-shot kernel over HList effect rows
+pub mod nucleus;
 
 // Optimization combinators (explicit opt-in)
 pub mod optim;

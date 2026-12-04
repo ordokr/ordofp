@@ -206,7 +206,9 @@ pub use crate::optics::{
     // Lens (Aspectus)
     Aspectus as Lens,
     AspectusAd as AtLens,
+    AspectusCompositus as ComposedTotalLens,
     AspectusRef as LensRef,
+    AspectusTotalis as TotalLens,
     ComposedAequivalentia as ComposedIso,
     ComposedAspectus as ComposedLens,
     ComposedDivisio as ComposedPrism,
@@ -336,7 +338,31 @@ pub use crate::tracing::{
 // =============================================================================
 
 #[cfg(feature = "async")]
-pub use crate::async_core::{Fibra as Fiber, FibraId as FiberId, FibraStatus as FiberStatus};
+pub use crate::async_core::{
+    CompletioLimitata as CompletionOrderBounded, DefectusAcquisitionis as AcquisitionFailure,
+    DefectusPossessionis as ScopeFailure, Dimittere as Releasable, ErrorCumIndice as IndexedError,
+    ExitusPossessionis as ScopeOutcome, Fibra as Fiber, FibraId as FiberId,
+    FibraStatus as FiberStatus, Possessio as ScopedResource, PossessioErasa as BoxedResource,
+    PossessioPar as ResourcePair, Possidere as Acquirable,
+};
+
+// =============================================================================
+// Plan Aliases (preview)
+// =============================================================================
+
+#[cfg(feature = "nexus")]
+pub use crate::nexus::nucleus::{
+    Effectus as KernelEffect, Erratum as TaggedError, Hic as Here, Illic as There,
+    Lector as TaggedReader, Membrum as Member, Programma as Program, Progressus as HandlerStep,
+    Resumptio as Resume, ResumptioMutua as BorrowedResume, Scriptor as TaggedWriter,
+    Series as KernelRow, Status as TaggedState, Tractator as KernelHandler,
+};
+
+#[cfg(feature = "plan")]
+pub use crate::plan::{
+    Consilium as Plan, Forma as PlanShape, Necessitas as Necessity, Occursus as Occurrence,
+    OperatioDescripta as OperationInfo, Petitio as Request, Responsor as RequestHandler,
+};
 
 // =============================================================================
 // Comonad Aliases

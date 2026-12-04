@@ -160,9 +160,10 @@ pub trait TraversableAsync {
 /// Intended as a concurrent counterpart to `TraversableAsync`.
 ///
 /// **Current status:** the provided implementations await elements
-/// *sequentially*. Concurrent polling could be implemented within one task
-/// without spawning or a runtime integration, but is not implemented here.
-/// The name does not establish parallel execution or a concurrency bound.
+/// *sequentially*; the name does not establish parallel execution or a
+/// concurrency bound. For concurrent polling inside one task with an explicit
+/// limit, use [`traverse_bounded`](super::bounded::traverse_bounded),
+/// `validate_bounded` or [`try_traverse_bounded`](super::bounded::try_traverse_bounded).
 pub trait TraversableAsyncParallel {
     /// The element type yielded by the structure being traversed; each
     /// element is fed to the effectful function in order.

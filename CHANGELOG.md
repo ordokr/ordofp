@@ -6,6 +6,103 @@ All notable changes to OrdoFP are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `optics::AspectusTotalis` (English `TotalLens`): one contract for a total
+  lens and every composition of total lenses. `Aspectus`, `ComposedAspectus`
+  and shared references implement it; `.then(inner)` returns an
+  `AspectusCompositus` (`ComposedTotalLens`) that implements it again, so
+  `modify_option` / `modify_result` / `modify_validated` and further
+  composition survive at any depth. Composite updates run through the outer
+  lens's own modifier, so each level reads its focus once however the chain is
+  nested, and a failed callback runs no setter. Tests check `GetSet`, `SetGet`,
+  `SetSet` and associativity at depths one to four. Prisms, affine traversals
+  and traversals keep their own types and laws.
+- `async_core::bounded`: bounded concurrent traversal inside one task, with a
+  `NonZeroUsize` limit and no spawning, runtime or `Send + 'static`
+  requirement. `traverse_bounded` returns outputs in input order;
+  `validate_bounded` evaluates every input and returns every error in input
+  order; `try_traverse_bounded` stops admitting input at the first observed
+  failure, drops the remaining in-flight futures and returns
+  `ErrorCumIndice { index, error }` (`IndexedError`); and
+  `completion_order_bounded` is a `Stream` of `(input index, output)` in
+  completion order. Inputs are admitted lazily, so an unbounded iterator is
+  fine when the consumer stops early. Built on `futures-core` only, with no
+  new dependency and no `unsafe`. Each admitted future is boxed once and a
+  wake polls every live future (at most `limit`). Tests check the in-flight
+  bound, ordering, provenance, cancellation of in-flight work, and real
+  tokio timer overlap on a multi-threaded runtime.
+- `async_core::scope`: owned resource scopes, the replacement for `ResAsync`,
+  whose use callback consumes the resource and so never runs its release.
+  `possessio(acquire, release)` (`ScopedResource`) describes a resource;
+  `.zip` composes descriptions; `scoped(resources, async |res| ..)` acquires
+  in order, lends `&mut` to an `AsyncFnOnce` use, then awaits every release
+  in reverse order. A later acquisition failure releases the earlier ones; a
+  failing release does not stop the others; and release errors are returned
+  in `ExitusPossessionis::cleanup` (`ScopeOutcome`) beside the original
+  result, never in place of it. `scoped_cancellable` stops the use on a
+  `TesseraAbrogationis` and the still-running owner drains. Descriptions are
+  unboxed generic values, so `Send` follows the concrete types and local
+  `!Send` scopes need no `'static`. `possessio_boxed` (`BoxedResource`) is
+  the explicit erasure boundary for helpers that must return a spawnable
+  description, because stable Rust cannot state `Send` futures on an opaque
+  `impl Possidere`. Dropping the owner future runs synchronous destructors
+  only; Rust has no async destructor, and the module documents this.
+- `pfds`: consuming persistent updates now reuse uniquely owned nodes. Every
+  recursive edit in `Seq` and `OrdMap` goes through `Arc::make_mut`: a node
+  the collection owns alone is edited in place, and a node shared with a
+  retained snapshot is path-copied first, so snapshots never change.
+  Rotations move unique children instead of cloning them. New consuming
+  operations: `Seq::adjust`, `OrdMap::insert_owned`, `OrdMap::remove_owned`
+  (which moves the value out) and `OrdMap::adjust`. `OrdMap::remove` of an
+  absent key now shares the tree instead of copying a path. Measured element
+  clones: 10k `Seq::push_back` on an unshared sequence went from 133,603 to
+  0, 5k `pop_front` from 59,291 to 0, and 10k `OrdMap::insert(&self)` from
+  267,206 to 247,234. In one paired release-mode run on one machine (both
+  orders, 256-byte elements), 200k `push_back` plus 100k `pop_front` took
+  131–168 ms against 307–376 ms before. Tests check zero clones when
+  unshared, O(log n) clones when shared, and model equivalence with
+  randomly retained snapshots and AVL invariants. `OrdSet` and the other
+  structures are unchanged.
+- `plan` feature (preview): `Consilium` (`Plan`), inspectable programs built
+  from selective functors. A plan declares first-order requests (`Petitio`)
+  as data. `analyze()` takes `&self`, has no handlers, and lists every
+  possible operation, marking each `Certa` or `Contingens` with the
+  operations that decide it. `run` / `run_traced` perform only the selected
+  branches through caller-supplied `Responsor` handlers, so the same plan
+  runs under real and in-memory interpreters. It offers `pure`, `perform`,
+  `map`, `zip`, `map2`, `then`, `all`, `select`, `branch`, `if_then_else`
+  and `when`, and deliberately no `flat_map`. Tests check the selective
+  identity, distributivity and associativity laws, and that `branch` agrees
+  with its `select` definition, comparing results and operation traces. The
+  `plan_account` example validates business accounts against a file-backed
+  registry and an in-memory one.
+- `nexus::nucleus` (feature `nexus`): an executable one-shot effect kernel.
+  A `Programma` (`Program`) over an `HList` row of effects is a value or one
+  request with one continuation. Each handler (`Tractator`, `KernelHandler`)
+  removes its effect from the row, and `run` exists only for the empty row,
+  so a missing handler does not compile. Continuations (`Resumptio`,
+  `Resume`) are consumed when resumed, so resuming twice does not compile.
+  Both cases are covered by compile-fail doctests that check the error
+  code, and double resumption inside a handler also has a trybuild case.
+  Built-in `Status`, `Lector`, `Scriptor` and `Erratum` (State, Reader,
+  Writer, Error) take a tag type, so two states of the same Rust type are
+  distinct requirements. User-defined effects implement `Effectus`.
+  Tests check:
+  - state/error ordering in both handler orders against a direct reference
+    model (property test);
+  - non-`Clone` state and environments, and borrowed captures;
+  - that an error drops its continuation without running it;
+  - a 200k-step right-nested loop on a 256 KiB stack.
+  The `nexus_kv` example runs one transfer program under file-backed and
+  in-memory handlers and compares results, traces and stored data. This is a
+  boxed reference interpreter: programs are `!Send`, eagerly built
+  left-nested `and_then` chains are not stack-safe, and the optimized
+  transport comparison is still open. The older generic `nexus::effect`
+  operations still contain panic stubs.
+- The `plan_account` and `nexus_kv` examples set `test = true`, so their
+  interpreter-agreement tests run in the workspace test step.
+
 ### Fixed
 
 - Composed resources no longer leak on a panic. `async_core::res::{zip_res,

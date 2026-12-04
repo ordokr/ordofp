@@ -114,6 +114,8 @@ gpu-wgpu = ["par", "ordofp_core/gpu-wgpu"]
 gpu-buffer-pool = ["par", "gpu-wgpu", "ordofp_core/gpu-buffer-pool"]
 transformers-cps = ["alloc", "ordofp_core/transformers-cps"]
 nexus = ["ordofp_core/nexus"]
+# Inspectable selective plans (preview)
+plan = ["ordofp_core/plan"]
 
 # Advanced research modules, gated off-by-default. Each
 # forwards to the same-named core feature, which implies alloc. `async`/`tokio`/
@@ -249,6 +251,19 @@ required-features = ["Probatum"]
 [[example]]
 name = "checked_optic_update"
 required-features = ["Probatum"]
+
+# Inspectable selective plan: analysis plus file-backed and in-memory runs.
+# `test = true`: the workspace test step runs the interpreter-agreement tests.
+[[example]]
+name = "plan_account"
+required-features = ["plan"]
+test = true
+
+# Nexus kernel: a user-defined effect under file-backed and in-memory handlers.
+[[example]]
+name = "nexus_kv"
+required-features = ["nexus"]
+test = true
 
 # =============================================================================
 # Profile Optimizations (Nightly-specific)

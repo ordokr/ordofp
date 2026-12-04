@@ -1,6 +1,30 @@
 //! # Persistent Ordered Map
 //!
 //! A persistent ordered map using a balanced binary search tree.
+//!
+//! # Ownership and sharing
+//!
+//! The borrowing operations (`insert`, `remove`) keep `self` and copy the
+//! search path. The consuming operations (`insert_owned`, `remove_owned`,
+//! `adjust`) edit nodes this map owns alone in place, so a map that no other
+//! snapshot shares is updated without cloning any key or value. Nodes shared
+//! with a retained snapshot are path-copied first (O(log n) entry clones),
+//! and the snapshot never changes. Removing an absent key shares the
+//! original tree instead of copying a path.
+//!
+//! ```
+//! use ordofp_core::pfds::OrdMap;
+//!
+//! let mut map = OrdMap::new();
+//! for i in 0..100 {
+//!     map = map.insert_owned(i, i * i); // unshared: edited in place
+//! }
+//! let snapshot = map.clone();
+//! let (map, removed) = map.remove_owned(&7); // shared: path-copied
+//! assert_eq!(removed, Some(49));
+//! assert_eq!(snapshot.get(&7), Some(&49)); // the snapshot is unchanged
+//! assert_eq!(map.adjust(&8, |v| v + 1).get(&8), Some(&65));
+//! ```
 
 use alloc::sync::Arc;
 use alloc::vec::Vec;
@@ -348,14 +372,96 @@ impl<K: Ord + Clone, V: Clone> OrdMap<K, V> {
         K: Borrow<Q>,
         Q: Ord + ?Sized,
     {
+        // An absent key leaves the map unchanged: share it rather than
+        // path-copying a search path that ends nowhere.
+        if !self.contains_key(key) {
+            return self.clone();
+        }
         let (new_root, removed) = remove_node(self.root.clone(), key);
         Self {
             root: new_root,
-            len: if removed {
+            len: if removed.is_some() {
                 self.len.saturating_sub(1)
             } else {
                 self.len
             },
+        }
+    }
+
+    /// Insert a key-value pair, consuming the map.
+    ///
+    /// Nodes this map owns alone are edited in place, so an unshared map
+    /// clones no keys or values; nodes shared with another snapshot are
+    /// path-copied (O(log n) entry clones) and that snapshot is unchanged.
+    ///
+    /// # Complexity
+    /// O(log n)
+    #[inline]
+    #[must_use]
+    pub fn insert_owned(mut self, key: K, value: V) -> Self {
+        let (new_root, inserted) = insert_node(self.root.take(), key, value);
+        Self {
+            root: Some(new_root),
+            len: if inserted { self.len + 1 } else { self.len },
+        }
+    }
+
+    /// Remove a key, consuming the map, and return the removed value.
+    ///
+    /// The value is moved out when this map owned its node alone and cloned
+    /// when the node is shared with another snapshot; see
+    /// [`insert_owned`](Self::insert_owned) for the sharing rule.
+    ///
+    /// # Complexity
+    /// O(log n)
+    #[inline]
+    #[must_use]
+    pub fn remove_owned<Q>(mut self, key: &Q) -> (Self, Option<V>)
+    where
+        K: Borrow<Q>,
+        Q: Ord + ?Sized,
+    {
+        if !self.contains_key(key) {
+            return (self, None);
+        }
+        let (new_root, removed) = remove_node(self.root.take(), key);
+        let removed = removed.map(|entry| entry.into_entry().1);
+        let len = if removed.is_some() {
+            self.len.saturating_sub(1)
+        } else {
+            self.len
+        };
+        (
+            Self {
+                root: new_root,
+                len,
+            },
+            removed,
+        )
+    }
+
+    /// Replace the value under `key` with `f(value)`, consuming the map. An
+    /// absent key leaves the map unchanged and `f` is not called.
+    ///
+    /// On an unshared path the value is moved into `f` and nothing is
+    /// cloned; see [`insert_owned`](Self::insert_owned) for the sharing rule.
+    ///
+    /// # Complexity
+    /// O(log n)
+    #[inline]
+    #[must_use]
+    pub fn adjust<Q, F>(mut self, key: &Q, f: F) -> Self
+    where
+        K: Borrow<Q>,
+        Q: Ord + ?Sized,
+        F: FnOnce(V) -> V,
+    {
+        if !self.contains_key(key) {
+            return self;
+        }
+        Self {
+            root: self.root.take().map(|root| adjust_node(root, key, f)),
+            len: self.len,
         }
     }
 
@@ -611,117 +717,229 @@ where
     }
 }
 
+/// Rebalance a node that may be off by one level. A node already within AVL
+/// bounds is returned as is, so a uniquely owned path neither allocates nor
+/// clones.
+fn rebalance<K: Clone, V: Clone>(node: Arc<Node<K, V>>) -> Arc<Node<K, V>> {
+    if (-1..=1).contains(&balance_factor(&node)) {
+        node
+    } else {
+        balance(Arc::unwrap_or_clone(node))
+    }
+}
+
+/// A (possibly empty) shared subtree.
+type Arbor<K, V> = Option<Arc<Node<K, V>>>;
+
+/// An entry taken out of the tree: owned outright when its node was owned
+/// only by this tree, otherwise still shared (its key and value are cloned
+/// only if the caller asks for them).
+enum Ablatum<K, V> {
+    Owned(K, V),
+    Shared(Arc<Node<K, V>>),
+}
+
+impl<K: Clone, V: Clone> Ablatum<K, V> {
+    fn into_entry(self) -> (K, V) {
+        match self {
+            Self::Owned(k, v) => (k, v),
+            Self::Shared(node) => match Arc::try_unwrap(node) {
+                Ok(Node { key, value, .. }) => (key, value),
+                Err(node) => (node.key.clone(), node.value.clone()),
+            },
+        }
+    }
+}
+
+// Ownership-aware updates: every recursive edit goes through `Arc::make_mut`,
+// which edits a node owned only by this tree in place and path-copies a node
+// shared with another snapshot. Consuming operations on an unshared map
+// therefore clone no keys or values; borrowing ones (which keep `self`) copy
+// the search path exactly as before.
 fn insert_node<K: Ord + Clone, V: Clone>(
     node: Option<Arc<Node<K, V>>>,
     key: K,
     value: V,
 ) -> (Arc<Node<K, V>>, bool) {
-    match node {
-        None => (Arc::new(Node::new(key, value)), true),
-        Some(n) => {
-            let (new_node, inserted) = match key.cmp(&n.key) {
-                Ordering::Less => {
-                    let (new_left, inserted) = insert_node(n.left.clone(), key, value);
-                    let mut new = Node {
-                        key: n.key.clone(),
-                        value: n.value.clone(),
-                        left: Some(new_left),
-                        right: n.right.clone(),
-                        height: n.height,
-                    };
-                    update_height(&mut new);
-                    (new, inserted)
-                }
-                Ordering::Equal => {
-                    let new = Node {
-                        key,
-                        value,
-                        left: n.left.clone(),
-                        right: n.right.clone(),
-                        height: n.height,
-                    };
-                    (new, false)
-                }
-                Ordering::Greater => {
-                    let (new_right, inserted) = insert_node(n.right.clone(), key, value);
-                    let mut new = Node {
-                        key: n.key.clone(),
-                        value: n.value.clone(),
-                        left: n.left.clone(),
-                        right: Some(new_right),
-                        height: n.height,
-                    };
-                    update_height(&mut new);
-                    (new, inserted)
-                }
-            };
-            (balance(new_node), inserted)
+    let Some(mut n) = node else {
+        return (Arc::new(Node::new(key, value)), true);
+    };
+    let inserted = match key.cmp(&n.key) {
+        Ordering::Less => {
+            let m = Arc::make_mut(&mut n);
+            let (new_left, inserted) = insert_node(m.left.take(), key, value);
+            m.left = Some(new_left);
+            update_height(m);
+            inserted
         }
-    }
+        Ordering::Greater => {
+            let m = Arc::make_mut(&mut n);
+            let (new_right, inserted) = insert_node(m.right.take(), key, value);
+            m.right = Some(new_right);
+            update_height(m);
+            inserted
+        }
+        Ordering::Equal => {
+            // Replacing the entry: never clone the old key and value just to
+            // overwrite them.
+            if let Some(m) = Arc::get_mut(&mut n) {
+                m.key = key;
+                m.value = value;
+            } else {
+                n = Arc::new(Node {
+                    key,
+                    value,
+                    left: n.left.clone(),
+                    right: n.right.clone(),
+                    height: n.height,
+                });
+            }
+            false
+        }
+    };
+    (rebalance(n), inserted)
 }
 
-fn remove_node<K, V, Q>(node: Option<Arc<Node<K, V>>>, key: &Q) -> (Option<Arc<Node<K, V>>>, bool)
+fn remove_node<K, V, Q>(
+    node: Option<Arc<Node<K, V>>>,
+    key: &Q,
+) -> (Arbor<K, V>, Option<Ablatum<K, V>>)
 where
     K: Clone + Borrow<Q>,
     V: Clone,
     Q: Ord + ?Sized,
 {
-    node.map_or_else(
-        || (None, false),
-        |n| match key.cmp(n.key.borrow()) {
-            Ordering::Less => {
-                let (new_left, removed) = remove_node(n.left.clone(), key);
-                let mut new = Node {
-                    key: n.key.clone(),
-                    value: n.value.clone(),
-                    left: new_left,
-                    right: n.right.clone(),
-                    height: n.height,
-                };
-                update_height(&mut new);
-                (Some(balance(new)), removed)
-            }
-            Ordering::Equal => {
-                match (&n.left, &n.right) {
-                    (None, None) => (None, true),
-                    (Some(l), None) => (Some(l.clone()), true),
-                    (None, Some(r)) => (Some(r.clone()), true),
-                    (Some(_), Some(r)) => {
-                        // Replace with successor (in-order successor from right subtree)
-                        let right_subtree = Some(r.clone());
-                        let (succ_key, succ_value) = min_node(right_subtree.as_ref()).unwrap();
-                        let succ_key = succ_key.clone();
-                        let succ_value = succ_value.clone();
-                        // Recurse by the successor's own key. `succ_key: K` and
-                        // `K: Borrow<Q>`, so `succ_key.borrow(): &Q` keeps the
-                        // descent type uniform (Borrow guarantees Ord consistency).
-                        let (new_right, _) = remove_node(n.right.clone(), succ_key.borrow());
-                        let mut new = Node {
-                            key: succ_key,
-                            value: succ_value,
-                            left: n.left.clone(),
-                            right: new_right,
-                            height: n.height,
-                        };
-                        update_height(&mut new);
-                        (Some(balance(new)), true)
-                    }
+    let Some(mut n) = node else {
+        return (None, None);
+    };
+    match key.cmp(n.key.borrow()) {
+        Ordering::Less => {
+            let m = Arc::make_mut(&mut n);
+            let (new_left, removed) = remove_node(m.left.take(), key);
+            m.left = new_left;
+            update_height(m);
+            (Some(rebalance(n)), removed)
+        }
+        Ordering::Greater => {
+            let m = Arc::make_mut(&mut n);
+            let (new_right, removed) = remove_node(m.right.take(), key);
+            m.right = new_right;
+            update_height(m);
+            (Some(rebalance(n)), removed)
+        }
+        Ordering::Equal => {
+            if n.left.is_some() && n.right.is_some() {
+                // Replace with the in-order successor taken from the right
+                // subtree; the old entry is what this call removes.
+                if let Some(m) = Arc::get_mut(&mut n) {
+                    let right = m.right.take().expect("checked: right child present");
+                    let (new_right, successor) = remove_min(right);
+                    let (succ_key, succ_value) = successor.into_entry();
+                    let old_key = core::mem::replace(&mut m.key, succ_key);
+                    let old_value = core::mem::replace(&mut m.value, succ_value);
+                    m.right = new_right;
+                    update_height(m);
+                    (Some(rebalance(n)), Some(Ablatum::Owned(old_key, old_value)))
+                } else {
+                    let right = n.right.clone().expect("checked: right child present");
+                    let (new_right, successor) = remove_min(right);
+                    let (succ_key, succ_value) = successor.into_entry();
+                    let mut replacement = Node {
+                        key: succ_key,
+                        value: succ_value,
+                        left: n.left.clone(),
+                        right: new_right,
+                        height: 0,
+                    };
+                    update_height(&mut replacement);
+                    (
+                        Some(rebalance(Arc::new(replacement))),
+                        Some(Ablatum::Shared(n)),
+                    )
+                }
+            } else {
+                // At most one child: it takes this node's place.
+                match Arc::try_unwrap(n) {
+                    Ok(Node {
+                        key,
+                        value,
+                        left,
+                        right,
+                        ..
+                    }) => (left.or(right), Some(Ablatum::Owned(key, value))),
+                    Err(shared) => (
+                        shared.left.clone().or_else(|| shared.right.clone()),
+                        Some(Ablatum::Shared(shared)),
+                    ),
                 }
             }
-            Ordering::Greater => {
-                let (new_right, removed) = remove_node(n.right.clone(), key);
-                let mut new = Node {
-                    key: n.key.clone(),
-                    value: n.value.clone(),
-                    left: n.left.clone(),
-                    right: new_right,
-                    height: n.height,
-                };
-                update_height(&mut new);
-                (Some(balance(new)), removed)
-            }
+        }
+    }
+}
+
+/// Remove the minimum entry of a non-empty subtree.
+fn remove_min<K: Clone, V: Clone>(mut n: Arc<Node<K, V>>) -> (Arbor<K, V>, Ablatum<K, V>) {
+    if n.left.is_none() {
+        return match Arc::try_unwrap(n) {
+            Ok(Node {
+                key, value, right, ..
+            }) => (right, Ablatum::Owned(key, value)),
+            Err(shared) => (shared.right.clone(), Ablatum::Shared(shared)),
+        };
+    }
+    let m = Arc::make_mut(&mut n);
+    let left = m.left.take().expect("checked: left child present");
+    let (new_left, min) = remove_min(left);
+    m.left = new_left;
+    update_height(m);
+    (Some(rebalance(n)), min)
+}
+
+/// Replace the value under `key` with `f(value)`; shape is unchanged. The
+/// caller has already checked that the key is present.
+fn adjust_node<K, V, Q, F>(mut n: Arc<Node<K, V>>, key: &Q, f: F) -> Arc<Node<K, V>>
+where
+    K: Clone + Borrow<Q>,
+    V: Clone,
+    Q: Ord + ?Sized,
+    F: FnOnce(V) -> V,
+{
+    match key.cmp(n.key.borrow()) {
+        Ordering::Less => {
+            let m = Arc::make_mut(&mut n);
+            let left = m.left.take().expect("key present in the left subtree");
+            m.left = Some(adjust_node(left, key, f));
+            n
+        }
+        Ordering::Greater => {
+            let m = Arc::make_mut(&mut n);
+            let right = m.right.take().expect("key present in the right subtree");
+            m.right = Some(adjust_node(right, key, f));
+            n
+        }
+        Ordering::Equal => match Arc::try_unwrap(n) {
+            Ok(Node {
+                key,
+                value,
+                left,
+                right,
+                height,
+            }) => Arc::new(Node {
+                key,
+                value: f(value),
+                left,
+                right,
+                height,
+            }),
+            Err(shared) => Arc::new(Node {
+                key: shared.key.clone(),
+                value: f(shared.value.clone()),
+                left: shared.left.clone(),
+                right: shared.right.clone(),
+                height: shared.height,
+            }),
         },
-    )
+    }
 }
 
 fn min_node<K, V>(node: Option<&Arc<Node<K, V>>>) -> Option<(&K, &V)> {
@@ -775,9 +993,10 @@ fn balance<K: Clone, V: Clone>(mut node: Node<K, V>) -> Arc<Node<K, V>> {
 }
 
 fn rotate_left<K: Clone, V: Clone>(mut node: Node<K, V>) -> Arc<Node<K, V>> {
-    let right = node.right.take().expect("rotate_left: no right child");
-    let right_left = right.left.clone();
-    let right_right = right.right.clone();
+    // A uniquely owned child is moved, a shared one copied.
+    let right = Arc::unwrap_or_clone(node.right.take().expect("rotate_left: no right child"));
+    let right_left = right.left;
+    let right_right = right.right;
     let left_height = height(node.left.as_ref());
     let right_left_height = height(right_left.as_ref());
 
@@ -790,8 +1009,8 @@ fn rotate_left<K: Clone, V: Clone>(mut node: Node<K, V>) -> Arc<Node<K, V>> {
     };
 
     let mut new_root = Node {
-        key: right.key.clone(),
-        value: right.value.clone(),
+        key: right.key,
+        value: right.value,
         left: Some(Arc::new(new_left)),
         right: right_right,
         height: 0,
@@ -802,9 +1021,9 @@ fn rotate_left<K: Clone, V: Clone>(mut node: Node<K, V>) -> Arc<Node<K, V>> {
 }
 
 fn rotate_right<K: Clone, V: Clone>(mut node: Node<K, V>) -> Arc<Node<K, V>> {
-    let left = node.left.take().expect("rotate_right: no left child");
-    let left_left = left.left.clone();
-    let left_right = left.right.clone();
+    let left = Arc::unwrap_or_clone(node.left.take().expect("rotate_right: no left child"));
+    let left_left = left.left;
+    let left_right = left.right;
     let right_height = height(node.right.as_ref());
     let left_right_height = height(left_right.as_ref());
 
@@ -817,8 +1036,8 @@ fn rotate_right<K: Clone, V: Clone>(mut node: Node<K, V>) -> Arc<Node<K, V>> {
     };
 
     let mut new_root = Node {
-        key: left.key.clone(),
-        value: left.value.clone(),
+        key: left.key,
+        value: left.value,
         left: left_left,
         right: Some(Arc::new(new_right)),
         height: 0,
@@ -917,6 +1136,193 @@ where
 mod tests {
     use super::*;
     use alloc::vec;
+
+    // ------------------------------------------------------------------
+    // Ownership: unique nodes are reused, shared nodes are path-copied.
+    // ------------------------------------------------------------------
+
+    std::thread_local! {
+        static CLONES: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
+    }
+
+    /// A key or value that counts its clones on the current test thread.
+    #[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+    struct Counted(u32);
+
+    impl Clone for Counted {
+        fn clone(&self) -> Self {
+            CLONES.with(|c| c.set(c.get() + 1));
+            Self(self.0)
+        }
+    }
+
+    fn clones_during<R>(f: impl FnOnce() -> R) -> (R, usize) {
+        let before = CLONES.with(core::cell::Cell::get);
+        let out = f();
+        (out, CLONES.with(core::cell::Cell::get) - before)
+    }
+
+    /// AVL balance, stored heights and key order; returns the height.
+    fn check_avl<K: Ord, V>(node: Option<&Arc<Node<K, V>>>) -> u8 {
+        node.map_or(0, |n| {
+            if let Some(l) = &n.left {
+                assert!(l.key < n.key, "left key out of order");
+            }
+            if let Some(r) = &n.right {
+                assert!(r.key > n.key, "right key out of order");
+            }
+            let lh = check_avl(n.left.as_ref());
+            let rh = check_avl(n.right.as_ref());
+            assert!((i16::from(rh) - i16::from(lh)).abs() <= 1, "AVL broken");
+            assert_eq!(n.height, 1 + lh.max(rh), "stored height out of sync");
+            n.height
+        })
+    }
+
+    fn entries(map: &OrdMap<Counted, Counted>) -> Vec<(u32, u32)> {
+        map.iter().map(|(k, v)| (k.0, v.0)).collect()
+    }
+
+    #[test]
+    fn consuming_updates_of_an_unshared_map_clone_nothing() {
+        let (map, clones) = clones_during(|| {
+            let mut map = OrdMap::new();
+            for i in 0..2_000_u32 {
+                map = map.insert_owned(Counted(i.wrapping_mul(2_654_435_761) % 5_000), Counted(i));
+            }
+            for i in (0..5_000).step_by(3) {
+                map = map.adjust(&Counted(i), |Counted(v)| Counted(v + 1));
+            }
+            for i in (0..5_000).step_by(2) {
+                let (next, _removed) = map.remove_owned(&Counted(i));
+                map = next;
+            }
+            map
+        });
+        assert_eq!(clones, 0, "an unshared map must be edited in place");
+        check_avl(map.root.as_ref());
+        assert_eq!(map.len(), map.iter().count());
+    }
+
+    #[test]
+    fn remove_owned_moves_the_value_out_of_an_unshared_map() {
+        let map = (0..64).fold(OrdMap::new(), |m, i| {
+            m.insert_owned(Counted(i), Counted(i * 10))
+        });
+        let ((map, removed), clones) = clones_during(|| map.remove_owned(&Counted(31)));
+        assert_eq!(removed, Some(Counted(310)));
+        assert_eq!(clones, 0);
+        assert_eq!(map.len(), 63);
+        assert_eq!(map.get(&Counted(31)), None);
+        let (map, missing) = map.remove_owned(&Counted(999));
+        assert_eq!((map.len(), missing), (63, None));
+    }
+
+    #[test]
+    fn shared_nodes_are_path_copied_and_the_snapshot_is_unchanged() {
+        let base = (0..1_024).fold(OrdMap::new(), |m, i| m.insert_owned(Counted(i), Counted(i)));
+        let before = entries(&base);
+        // Each path node holds a key and a value.
+        let bound = 4 * usize::from(base.root.as_ref().unwrap().height);
+
+        let (inserted, c1) =
+            clones_during(|| base.clone().insert_owned(Counted(5_000), Counted(1)));
+        let (adjusted, c2) = clones_during(|| base.clone().adjust(&Counted(700), |_| Counted(0)));
+        let ((removed_map, removed), c3) =
+            clones_during(|| base.clone().remove_owned(&Counted(512)));
+        for c in [c1, c2, c3] {
+            assert!(c > 0 && c <= bound, "{c} clones, bound {bound}");
+        }
+
+        assert_eq!(
+            entries(&base),
+            before,
+            "the retained snapshot never changes"
+        );
+        assert_eq!(inserted.get(&Counted(5_000)), Some(&Counted(1)));
+        assert_eq!(adjusted.get(&Counted(700)), Some(&Counted(0)));
+        assert_eq!(removed, Some(Counted(512)));
+        assert_eq!(removed_map.get(&Counted(512)), None);
+        for map in [&inserted, &adjusted, &removed_map, &base] {
+            check_avl(map.root.as_ref());
+        }
+    }
+
+    #[test]
+    fn borrowing_remove_of_an_absent_key_shares_the_map() {
+        let base = (0..256).fold(OrdMap::new(), |m, i| m.insert_owned(Counted(i), Counted(i)));
+        let (same, clones) = clones_during(|| base.remove(&Counted(10_000)));
+        assert_eq!(clones, 0, "an absent key copies no path");
+        assert!(Arc::ptr_eq(
+            same.root.as_ref().unwrap(),
+            base.root.as_ref().unwrap()
+        ));
+    }
+
+    /// Mixed consuming edits with randomly retained snapshots, against a
+    /// `BTreeMap` model captured at each snapshot.
+    #[test]
+    fn retained_snapshots_survive_consuming_edits() {
+        use std::collections::BTreeMap;
+
+        let mut state = 0x2545_F491_4F6C_DD1D_u64;
+        let mut next = move |n: u64| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            u32::try_from(state % n).unwrap()
+        };
+        let mut map: OrdMap<u32, u32> = OrdMap::new();
+        let mut model: BTreeMap<u32, u32> = BTreeMap::new();
+        let mut snapshots: Vec<(OrdMap<u32, u32>, BTreeMap<u32, u32>)> = Vec::new();
+        for step in 0..8_000_u32 {
+            let key = next(512);
+            match next(5) {
+                0 | 1 => {
+                    map = map.insert_owned(key, step);
+                    model.insert(key, step);
+                }
+                2 => {
+                    let (next_map, removed) = map.remove_owned(&key);
+                    map = next_map;
+                    assert_eq!(removed, model.remove(&key));
+                }
+                3 => {
+                    map = map.adjust(&key, |v| v ^ 0xFFFF);
+                    if let Some(v) = model.get_mut(&key) {
+                        *v ^= 0xFFFF;
+                    }
+                }
+                _ => {
+                    // Borrowing operations interleave with consuming ones.
+                    map = if step % 2 == 0 {
+                        model.insert(key, step);
+                        map.insert(key, step)
+                    } else {
+                        model.remove(&key);
+                        map.remove(&key)
+                    };
+                }
+            }
+            if next(40) == 0 {
+                snapshots.push((map.clone(), model.clone()));
+            }
+            if next(90) == 0 && !snapshots.is_empty() {
+                let i = usize::try_from(next(snapshots.len() as u64)).unwrap();
+                snapshots.swap_remove(i);
+            }
+        }
+        for (snapshot, expected) in snapshots.iter().chain(core::iter::once(&(map, model))) {
+            check_avl(snapshot.root.as_ref());
+            assert_eq!(snapshot.len(), expected.len());
+            assert!(
+                snapshot
+                    .iter()
+                    .map(|(k, v)| (*k, *v))
+                    .eq(expected.iter().map(|(k, v)| (*k, *v)))
+            );
+        }
+    }
 
     #[test]
     fn test_basic_operations() {

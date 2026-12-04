@@ -16,6 +16,8 @@
 //! - [`Futurus`] - A monadic wrapper around `Future` with FP operations
 //! - [`Flumen`] - A monadic wrapper around `Stream` with FP operations
 //! - [`TraversableAsync`] - Async traversal of data structures
+//! - [`bounded`] - Bounded concurrent traversal inside one task (no spawning)
+//! - [`scope`] - Owned resource scopes that await every async release
 //!
 //! # Scholastic Naming
 //!
@@ -68,6 +70,7 @@
 //! ```
 
 mod applicative_async;
+pub mod bounded;
 pub mod fibra;
 mod flumen;
 #[cfg(feature = "fusion")]
@@ -78,6 +81,7 @@ mod monad_async;
 pub mod praefectus;
 pub mod res;
 pub mod runtime;
+pub mod scope;
 mod traversable_async;
 
 // OrdoFP 4.0 Phase 3: Advanced Fiber Runtime
@@ -86,6 +90,12 @@ pub mod scheduler;
 pub mod zio;
 
 pub use applicative_async::{ApplicatioAsync, ApplicatioAsyncMut};
+#[cfg(feature = "Probatum")]
+pub use bounded::validate_bounded;
+pub use bounded::{
+    CompletioLimitata, ErrorCumIndice, completion_order_bounded, traverse_bounded,
+    try_traverse_bounded,
+};
 pub use fibra::{
     Fibra, FibraAmbitus, FibraError, FibraExitus, FibraId, FibraManubrium, FibraStatus, certamen,
     certamen_multi, deficere, fibra, furca, par, par_omnes, par_sequence, purus, race, sequence,
@@ -108,6 +118,11 @@ pub use res::{
 };
 pub use runtime::{
     CurrentRuntime, FutureRuntimeExt, JoinError, JoinManubrium, NullRuntime, RuntimeGenerare,
+};
+pub use scope::{
+    AcquisitioEventus, DefectusAcquisitionis, DefectusPossessionis, Dimittere, ExitusPossessionis,
+    Possessio, PossessioErasa, PossessioPar, Possidere, boxed_resource, possessio, possessio_boxed,
+    scoped, scoped_cancellable, scoped_resource,
 };
 // (The former custom IntoFuture re-export is gone: the trait duplicated
 // core::future::IntoFuture, which the 2024 prelude provides.)

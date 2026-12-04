@@ -238,6 +238,10 @@ fn matrix() {
             &["check", "-p", "ordofp", "--features", "nexus"],
         ),
         (
+            "ordofp (plan)",
+            &["check", "-p", "ordofp", "--features", "plan"],
+        ),
+        (
             "ordofp (transformers-cps)",
             &["check", "-p", "ordofp", "--features", "transformers-cps"],
         ),

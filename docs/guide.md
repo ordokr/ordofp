@@ -888,18 +888,54 @@ Runtime-agnostic spawning via the `RuntimeGenerare` trait (`TokioRuntime`,
 
 ## Effects System
 
-The optional `nexus` feature is experimental. Specialized state, reader and
-error computations execute (see `nexus::repr` and `nexus::effects`), but the
-generic `nexus::effect::{get, put, modify, ask, asks, err}` functions return
-computations containing panic stubs. They do not form a working general
-interpreter. Use the specialized APIs for their supported individual effects.
+The optional `nexus` feature is experimental. Its executable general path is
+`nexus::nucleus`: a `Programma` over an `HList` row of effects, handled one
+effect at a time until the row is empty and `run` becomes available.
+
+```rust
+use ordofp::HList;
+use ordofp::nexus::nucleus::{Erratum, Programma, Status};
+
+struct Count;
+struct Fail;
+type Row = HList![Status<Count, u32>, Erratum<Fail, String>];
+
+fn take<'a>(n: u32) -> Programma<'a, Row, u32> {
+    Status::<Count, u32>::get().and_then(move |have| {
+        if have < n {
+            Erratum::<Fail, String>::raise(format!("only {have}"))
+        } else {
+            Status::<Count, u32>::put(have - n).map(move |()| have - n)
+        }
+    })
+}
+
+// Error inside state: the state reached before a failure is kept.
+let (outcome, left) =
+    Status::<Count, u32>::handle(Erratum::<Fail, String>::handle(take(3)), 5).run();
+assert_eq!((outcome, left), (Ok(2), 2));
+```
+
+Handler order is part of the meaning: error inside state keeps the state,
+error outside discards it. Each built-in effect takes a tag type, so two
+states of the same Rust type are separate requirements. Continuations are
+one-shot, and a program with an unhandled effect does not compile. It is a
+boxed reference interpreter: `!Send`, constant stack for right-nested loops,
+no optimized transport yet. The `nexus_kv` example runs a user-defined
+key-value effect under file-backed and in-memory handlers.
+
+Specialized state, reader and error computations also execute (see
+`nexus::repr` and `nexus::effects`). The older generic
+`nexus::effect::{get, put, modify, ask, asks, err}` functions return
+computations containing panic stubs and are not an interpreter; use
+`nexus::nucleus` for general programs.
 
 `optim::purity::AssertPure`, `AssertIdempotent` and `AssertTotal` are legacy
 metadata markers. Their constructors require classification traits that also
 cover false cases; they do not check the booleans. Query the associated
 constants when inspecting row metadata. Neither those constants nor an empty
 row prove that arbitrary Rust callbacks avoid IO, panic or nontermination.
-A general Nexus interpreter and Plan preview have independent follow-on gates.
+The Nexus kernel and the Plan preview are promoted on independent gates.
 
 ### Fiber-Based Concurrency
 

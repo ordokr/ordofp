@@ -11,9 +11,10 @@
 //! Resources are values that need cleanup after use. This module provides
 //! the `Res` type for synchronous resources and `ResAsync` for async resources.
 //! `Res` guarantees that cleanup runs even if the computation fails or panics.
-//! `ResAsync` does **not** yet run its release action automatically: `uti` and
-//! `uti_safe` consume the resource in `f`, so automatic cleanup awaits an API
-//! redesign (see the `ResAsync::_release` field doc).
+//! `ResAsync` does **not** run its release action: `uti` and `uti_safe`
+//! consume the resource in `f`. The owned-scope redesign is
+//! [`scope`](super::scope): it lends `&mut` to the use, awaits every release
+//! in reverse order, and keeps release errors beside the original outcome.
 //!
 //! # Scholastic Naming
 //!

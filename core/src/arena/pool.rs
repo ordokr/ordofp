@@ -573,9 +573,10 @@ mod tests {
             core::sync::atomic::AtomicBool::new(true);
 
         let pool = TypedPool::<i32, 1>::new(|| {
-            if SHOULD_PANIC.load(Ordering::SeqCst) {
-                panic!("factory failed during get()");
-            }
+            assert!(
+                !SHOULD_PANIC.load(Ordering::SeqCst),
+                "factory failed during get()"
+            );
             42
         });
 
