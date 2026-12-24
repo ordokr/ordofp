@@ -214,7 +214,7 @@ Full index of all docs (including `UNSAFE_NOTES.md` and design records): [docs/R
 
 Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) and our [Code of Conduct](CODE_OF_CONDUCT.md).
 
-Verification is local and deterministic. The single merge bar is:
+Verification is automated and deterministic. The merge bar, both locally and in GitHub Actions CI, is one command:
 
 ```bash
 cargo run -p xtask -- all
