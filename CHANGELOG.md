@@ -19,6 +19,10 @@ All notable changes to OrdoFP are documented in this file. The format follows
 
 ### Added
 
+- GitHub Actions CI workflow that runs `cargo run -p xtask -- all` (format,
+  Clippy `-D warnings`, workspace tests, rustdoc, stable cross-check,
+  `cargo-deny`, wasm32, and the feature matrix) on pull requests and `main`,
+  and tests the workspace on MSRV 1.97 and current stable.
 - `optics::AspectusTotalis` (English `TotalLens`): one contract for a total
   lens and every composition of total lenses. `Aspectus`, `ComposedAspectus`
   and shared references implement it; `.then(inner)` returns an

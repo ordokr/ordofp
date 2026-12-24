@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  gate:
+    name: xtask all
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # rust-toolchain.toml pins nightly-2026-07-13 for the --all-features gate,
+      # which enables the nightly-only acceleration feature.
+      - name: Install pinned nightly
+        run: |
+          rustup toolchain install nightly-2026-07-13 --profile minimal \
+            --component rustfmt --component clippy --component rust-src \
+            --target wasm32-unknown-unknown
+          rustup show
+
+      - name: Install stable for the toolchain cross-check
+        run: rustup toolchain install stable --profile minimal
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install cargo-deny
+        run: cargo install cargo-deny --locked
+
+      - name: Canonical gate
+        run: cargo run -p xtask -- all
+
+  msrv:
+    name: MSRV 1.97
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust 1.97.0
+        run: rustup toolchain install 1.97.0 --profile minimal
+
+      - uses: Swatinem/rust-cache@v2
+
+      # rust-toolchain.toml would otherwise select the pinned nightly.
+      - name: Test workspace on MSRV
+        env:
+          RUSTUP_TOOLCHAIN: 1.97.0
+        run: cargo test --workspace
+
+  stable:
+    name: stable
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install current stable
+        run: rustup toolchain install stable --profile minimal
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Test workspace on current stable
+        env:
+          RUSTUP_TOOLCHAIN: stable
+        run: cargo test --workspace
