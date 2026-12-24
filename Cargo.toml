@@ -2,7 +2,7 @@
 name = "ordofp"
 edition = "2024"
 rust-version = "1.97"
-version = "0.2.0"
+version = "0.3.0"
 authors = ["OrdoFP Contributors"]
 description = "OrdoFP: Functional programming in Rust with HList, Disiunctio, GAT traits, Optics, and Monad Transformers"
 license = "Apache-2.0"
@@ -132,7 +132,7 @@ ffi = ["ordofp_core/ffi"]
 linear = ["ordofp_core/linear"]
 
 [dependencies]
-ordofp_core = { path = "./core", version = "0.2.0" }
+ordofp_core = { path = "./core", version = "0.3.0" }
 ordofp_macros = { path = "./macros", version = "0.1.2", optional = true }
 serde = { workspace = true, optional = true }
 tokio = { workspace = true, optional = true, features = ["rt"] }
@@ -263,6 +263,13 @@ test = true
 [[example]]
 name = "nexus_kv"
 required-features = ["nexus"]
+test = true
+
+# Flagship batch importer: validation, checked reconstruction, composed optics,
+# persistent OrdMap/OrdSet updates, and an explicit Sink boundary.
+[[example]]
+name = "batch_importer"
+required-features = ["Probatum"]
 test = true
 
 # =============================================================================

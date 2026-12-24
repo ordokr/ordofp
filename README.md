@@ -84,7 +84,7 @@ Add OrdoFP to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-ordofp = "0.2"
+ordofp = "0.3"
 ```
 
 Then try a small example:
@@ -117,7 +117,7 @@ them in `Cargo.toml`:
 
 ```toml
 [dependencies]
-ordofp = { version = "0.2", features = ["derives", "linear", "async", "par", "rayon"] }
+ordofp = { version = "0.3", features = ["derives", "linear", "async", "par", "rayon"] }
 ```
 
 For a full walkthrough, read the [Developer Guide](docs/guide.md).
@@ -162,7 +162,7 @@ the full matrix, with a description and the dependencies of each feature.
 
 ## Component maturity
 
-OrdoFP is at **v0.2.0**. The components below have settled APIs and full test
+OrdoFP is at **v0.3.0**. The components below have settled APIs and full test
 coverage in this repository, but the usual 0.x semver caveats apply.
 
 | Component | Maturity |
@@ -175,16 +175,21 @@ coverage in this repository, but the usual 0.x semver caveats apply.
 | Linear Types | Mature (Affine discipline) |
 | ParFlumen (Parallel) | Mature |
 
-Two parts are not in the table. The row-typed effect system is an opt-in
-feature (`nexus`). `ordofp_bayes` implements single-step SMC and single-site
-trace MCMC. See the scope notes in [docs/bayes.md](docs/bayes.md).
+Two parts are not in the table. The row-typed effect system (`nexus`, with
+the executable one-shot kernel `nexus::nucleus`) and inspectable selective
+plans (`plan`, preview) are opt-in features. `ordofp_bayes` implements
+single-step SMC and single-site trace MCMC. See the scope notes in
+[docs/bayes.md](docs/bayes.md).
 
-Some opt-in APIs have known limits:
+Some older opt-in APIs have known limits and newer replacements:
 
-- In Nexus, the specialized state, reader and error computations run, but
-  generic operations still include panic stubs.
-- The parallel-named Vec traversal in the async layer runs sequentially.
-- `ResAsync` does not call its stored release callback.
+- In Nexus, the specialized state, reader and error computations run, and
+  `nexus::nucleus` provides the executable one-shot kernel. The former generic
+  `nexus::effect` panic stubs were removed in 0.3.0.
+- The parallel-named Vec traversal in the async layer runs sequentially; use
+  `async_core::bounded` for bounded in-task concurrency.
+- `ResAsync` does not call its stored release callback; use
+  `async_core::scope` for owned scopes that await every release.
 
 Read the [maturity boundaries](docs/FEATURE_FLAGS.md#async-and-nexus-maturity-boundaries)
 before you choose these APIs.

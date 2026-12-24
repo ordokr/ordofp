@@ -278,8 +278,8 @@ where
 /// is the final state after all modifications have been applied.
 ///
 /// **Limitation:** only `Pure` computations are currently supported — any
-/// lazy computation (including the [`get`] / [`put`] / [`modify`] op stubs)
-/// panics. See the module docs.
+/// lazy computation panics. Use [`crate::nexus::nucleus`] or
+/// `effects::state::StatefulComputation` for executable state effects.
 ///
 /// # Example
 ///
@@ -291,10 +291,6 @@ where
 /// assert_eq!(result, 42);
 /// assert_eq!(final_state, 0); // pure computations leave the state untouched
 /// ```
-///
-/// [`get`]: crate::nexus::effect::get
-/// [`put`]: crate::nexus::effect::put
-/// [`modify`]: crate::nexus::effect::modify
 #[inline]
 pub fn run_state<S: Clone + 'static, A>(eff: Eff<StateEff, A>, initial: S) -> (A, S) {
     handle(eff, StateHandler::new(initial))

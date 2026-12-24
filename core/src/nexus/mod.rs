@@ -15,11 +15,10 @@
 //!
 //! Specialized `StatefulComputation`, `ReaderComputation` and
 //! `ErrorComputation` in `effects` execute their respective operations. The
-//! older generic `get`, `put`, `ask` and error operations in `effect` (and
-//! `Eff`) contain panic stubs; they are not an executable interpreter — use
-//! [`nucleus`] instead. Row bitmasks track declared categories, not arbitrary
-//! effects inside Rust callbacks. The `optim::purity::Assert*` constructors
-//! are metadata markers, not proofs.
+//! former generic `get`, `put`, `modify`, `ask`, `asks` and `err` panic stubs
+//! were removed in 0.3.0 — use [`nucleus`] instead. Row bitmasks track
+//! declared categories, not arbitrary effects inside Rust callbacks. The
+//! `optim::purity::Assert*` constructors are metadata markers, not proofs.
 //!
 //! # Design Philosophy
 //!
@@ -135,10 +134,10 @@ pub mod prelude;
 
 // Re-exports
 pub use effect::{Eff, EffectMarker};
-pub use effect::{Error, ErrorEff, err, ok};
+pub use effect::{Error, ErrorEff, ok};
 pub use effect::{IO, IoEff};
-pub use effect::{Reader, ReaderEff, ask, asks};
-pub use effect::{State, StateEff, get, modify, put};
+pub use effect::{Reader, ReaderEff};
+pub use effect::{State, StateEff};
 pub use handler::{ComposedHandler, Handler, InlineHandler, handle};
 pub use ops::{perform, pure};
 pub use repr::{ContRepr, EffRepr, PureRepr, ReaderRepr, StateRepr};

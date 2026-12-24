@@ -288,10 +288,27 @@ impl<A: Ord + Clone> OrdSet<A> {
         }
     }
 
+    /// Consuming insert that edits uniquely owned nodes in place and
+    /// path-copies only nodes shared with a retained snapshot.
+    ///
+    /// # Complexity
+    /// O(log n), with zero element clones when the set is uniquely owned.
+    #[inline]
+    #[must_use]
+    pub fn insert_owned(mut self, value: A) -> Self {
+        let (new_root, inserted) = insert_node(self.root.take(), value);
+        Self {
+            root: Some(new_root),
+            len: if inserted { self.len + 1 } else { self.len },
+        }
+    }
+
     /// Remove an element.
     ///
     /// The probe may be any borrowed form of the element type (e.g. `&str` for
     /// `String`), avoiding an owned-value allocation for the probe.
+    ///
+    /// When the element is absent, the original tree is shared without copying.
     ///
     /// # Complexity
     /// O(log n)
@@ -302,6 +319,9 @@ impl<A: Ord + Clone> OrdSet<A> {
         A: Borrow<Q>,
         Q: Ord + ?Sized,
     {
+        if !self.contains(value) {
+            return self.clone();
+        }
         let (new_root, removed) = remove_node(self.root.clone(), value);
         Self {
             root: new_root,
@@ -311,6 +331,37 @@ impl<A: Ord + Clone> OrdSet<A> {
                 self.len
             },
         }
+    }
+
+    /// Consuming remove that edits uniquely owned nodes in place and returns
+    /// whether the element was present.
+    ///
+    /// When the element is absent, the original tree is returned untouched.
+    ///
+    /// # Complexity
+    /// O(log n), with zero element clones when the set is uniquely owned.
+    #[inline]
+    #[must_use]
+    pub fn remove_owned<Q>(mut self, value: &Q) -> (Self, bool)
+    where
+        A: Borrow<Q>,
+        Q: Ord + ?Sized,
+    {
+        if !self.contains(value) {
+            return (self, false);
+        }
+        let (new_root, removed) = remove_node(self.root.take(), value);
+        (
+            Self {
+                root: new_root,
+                len: if removed {
+                    self.len.saturating_sub(1)
+                } else {
+                    self.len
+                },
+            },
+            removed,
+        )
     }
 
     /// Get minimum element.
@@ -542,38 +593,41 @@ where
 }
 
 fn insert_node<A: Ord + Clone>(node: Option<Arc<Node<A>>>, value: A) -> (Arc<Node<A>>, bool) {
-    match node {
-        None => (Arc::new(Node::new(value)), true),
-        Some(n) => {
-            let (new_node, inserted) = match value.cmp(&n.value) {
-                Ordering::Less => {
-                    let (new_left, inserted) = insert_node(n.left.clone(), value);
-                    let mut new = Node {
-                        value: n.value.clone(),
-                        left: Some(new_left),
-                        right: n.right.clone(),
-                        height: n.height,
-                    };
-                    update_height(&mut new);
-                    (new, inserted)
-                }
-                Ordering::Equal => {
-                    return (n, false);
-                }
-                Ordering::Greater => {
-                    let (new_right, inserted) = insert_node(n.right.clone(), value);
-                    let mut new = Node {
-                        value: n.value.clone(),
-                        left: n.left.clone(),
-                        right: Some(new_right),
-                        height: n.height,
-                    };
-                    update_height(&mut new);
-                    (new, inserted)
-                }
-            };
-            (balance(new_node), inserted)
+    let Some(mut n) = node else {
+        return (Arc::new(Node::new(value)), true);
+    };
+    let inserted = match value.cmp(&n.value) {
+        Ordering::Less => {
+            let m = Arc::make_mut(&mut n);
+            let (new_left, inserted) = insert_node(m.left.take(), value);
+            m.left = Some(new_left);
+            update_height(m);
+            inserted
         }
+        Ordering::Equal => return (n, false),
+        Ordering::Greater => {
+            let m = Arc::make_mut(&mut n);
+            let (new_right, inserted) = insert_node(m.right.take(), value);
+            m.right = Some(new_right);
+            update_height(m);
+            inserted
+        }
+    };
+    (balance_arc(n), inserted)
+}
+
+fn take_min_node<A: Clone>(node: Arc<Node<A>>) -> (A, Option<Arc<Node<A>>>) {
+    let mut n = node;
+    let m = Arc::make_mut(&mut n);
+    if let Some(left) = m.left.take() {
+        let (min_val, new_left) = take_min_node(left);
+        m.left = new_left;
+        update_height(m);
+        (min_val, Some(balance_arc(n)))
+    } else {
+        let right = m.right.take();
+        let node_owned = Arc::unwrap_or_clone(n);
+        (node_owned.value, right)
     }
 }
 
@@ -582,52 +636,47 @@ where
     A: Clone + Borrow<Q>,
     Q: Ord + ?Sized,
 {
-    node.map_or_else(
-        || (None, false),
-        |n| match value.cmp(n.value.borrow()) {
-            Ordering::Less => {
-                let (new_left, removed) = remove_node(n.left.clone(), value);
-                let mut new = Node {
-                    value: n.value.clone(),
-                    left: new_left,
-                    right: n.right.clone(),
-                    height: n.height,
-                };
-                update_height(&mut new);
-                (Some(balance(new)), removed)
+    let Some(mut n) = node else {
+        return (None, false);
+    };
+    match value.cmp(n.value.borrow()) {
+        Ordering::Less => {
+            let m = Arc::make_mut(&mut n);
+            let (new_left, removed) = remove_node(m.left.take(), value);
+            if !removed {
+                return (Some(n), false);
             }
-            Ordering::Equal => match (&n.left, &n.right) {
+            m.left = new_left;
+            update_height(m);
+            (Some(balance_arc(n)), true)
+        }
+        Ordering::Equal => {
+            let m = Arc::make_mut(&mut n);
+            match (m.left.take(), m.right.take()) {
                 (None, None) => (None, true),
-                (Some(l), None) => (Some(l.clone()), true),
-                (None, Some(r)) => (Some(r.clone()), true),
-                (Some(_), Some(r)) => {
-                    let succ = min_node(Some(r)).unwrap().clone();
-                    // `succ: A`, `A: Borrow<Q>` → `succ.borrow(): &Q` keeps the
-                    // descent type uniform (Borrow guarantees Ord consistency).
-                    let (new_right, _) = remove_node(n.right.clone(), succ.borrow());
-                    let mut new = Node {
-                        value: succ,
-                        left: n.left.clone(),
-                        right: new_right,
-                        height: n.height,
-                    };
-                    update_height(&mut new);
-                    (Some(balance(new)), true)
+                (Some(l), None) => (Some(l), true),
+                (None, Some(r)) => (Some(r), true),
+                (Some(l), Some(r)) => {
+                    let (succ, new_right) = take_min_node(r);
+                    m.value = succ;
+                    m.left = Some(l);
+                    m.right = new_right;
+                    update_height(m);
+                    (Some(balance_arc(n)), true)
                 }
-            },
-            Ordering::Greater => {
-                let (new_right, removed) = remove_node(n.right.clone(), value);
-                let mut new = Node {
-                    value: n.value.clone(),
-                    left: n.left.clone(),
-                    right: new_right,
-                    height: n.height,
-                };
-                update_height(&mut new);
-                (Some(balance(new)), removed)
             }
-        },
-    )
+        }
+        Ordering::Greater => {
+            let m = Arc::make_mut(&mut n);
+            let (new_right, removed) = remove_node(m.right.take(), value);
+            if !removed {
+                return (Some(n), false);
+            }
+            m.right = new_right;
+            update_height(m);
+            (Some(balance_arc(n)), true)
+        }
+    }
 }
 
 fn min_node<A>(node: Option<&Arc<Node<A>>>) -> Option<&A> {
@@ -644,16 +693,24 @@ fn max_node<A>(node: Option<&Arc<Node<A>>>) -> Option<&A> {
     node.map(|n| go(n))
 }
 
+fn balance_arc<A: Clone>(node: Arc<Node<A>>) -> Arc<Node<A>> {
+    let bf = balance_factor(&node);
+    if (-1..=1).contains(&bf) {
+        node
+    } else {
+        balance(Arc::unwrap_or_clone(node))
+    }
+}
+
 fn balance<A: Clone>(mut node: Node<A>) -> Arc<Node<A>> {
     let bf = balance_factor(&node);
 
     if bf > 1 {
         if let Some(right) = node.right.take() {
-            let right_node = Arc::try_unwrap(right).unwrap_or_else(|arc| (*arc).clone());
-            if balance_factor(&right_node) < 0 {
-                node.right = Some(rotate_right(right_node));
+            if balance_factor(&right) < 0 {
+                node.right = Some(rotate_right(Arc::unwrap_or_clone(right)));
             } else {
-                node.right = Some(Arc::new(right_node));
+                node.right = Some(right);
             }
         }
         return rotate_left(node);
@@ -661,11 +718,10 @@ fn balance<A: Clone>(mut node: Node<A>) -> Arc<Node<A>> {
 
     if bf < -1 {
         if let Some(left) = node.left.take() {
-            let left_node = Arc::try_unwrap(left).unwrap_or_else(|arc| (*arc).clone());
-            if balance_factor(&left_node) > 0 {
-                node.left = Some(rotate_left(left_node));
+            if balance_factor(&left) > 0 {
+                node.left = Some(rotate_left(Arc::unwrap_or_clone(left)));
             } else {
-                node.left = Some(Arc::new(left_node));
+                node.left = Some(left);
             }
         }
         return rotate_right(node);
@@ -675,53 +731,33 @@ fn balance<A: Clone>(mut node: Node<A>) -> Arc<Node<A>> {
 }
 
 fn rotate_left<A: Clone>(mut node: Node<A>) -> Arc<Node<A>> {
-    let right = node.right.take().expect("rotate_left: no right child");
-    let right_left = right.left.clone();
-    let right_right = right.right.clone();
+    let mut right = Arc::unwrap_or_clone(node.right.take().expect("rotate_left: no right child"));
+    let right_left = right.left.take();
     let left_height = height(node.left.as_ref());
     let right_left_height = height(right_left.as_ref());
 
-    let new_left = Node {
-        value: node.value,
-        left: node.left,
-        right: right_left,
-        height: 1 + core::cmp::max(left_height, right_left_height),
-    };
+    node.right = right_left;
+    node.height = 1 + core::cmp::max(left_height, right_left_height);
 
-    let mut new_root = Node {
-        value: right.value.clone(),
-        left: Some(Arc::new(new_left)),
-        right: right_right,
-        height: 0,
-    };
-    update_height(&mut new_root);
+    right.left = Some(Arc::new(node));
+    update_height(&mut right);
 
-    Arc::new(new_root)
+    Arc::new(right)
 }
 
 fn rotate_right<A: Clone>(mut node: Node<A>) -> Arc<Node<A>> {
-    let left = node.left.take().expect("rotate_right: no left child");
-    let left_left = left.left.clone();
-    let left_right = left.right.clone();
+    let mut left = Arc::unwrap_or_clone(node.left.take().expect("rotate_right: no left child"));
+    let left_right = left.right.take();
     let right_height = height(node.right.as_ref());
     let left_right_height = height(left_right.as_ref());
 
-    let new_right = Node {
-        value: node.value,
-        left: left_right,
-        right: node.right,
-        height: 1 + core::cmp::max(left_right_height, right_height),
-    };
+    node.left = left_right;
+    node.height = 1 + core::cmp::max(left_right_height, right_height);
 
-    let mut new_root = Node {
-        value: left.value.clone(),
-        left: left_left,
-        right: Some(Arc::new(new_right)),
-        height: 0,
-    };
-    update_height(&mut new_root);
+    left.right = Some(Arc::new(node));
+    update_height(&mut left);
 
-    Arc::new(new_root)
+    Arc::new(left)
 }
 
 // ============================================================================
@@ -878,6 +914,96 @@ mod tests {
 
         assert_eq!(set.min(), Some(&1));
         assert_eq!(set.max(), Some(&9));
+    }
+}
+
+#[cfg(all(test, feature = "std"))]
+mod ownership_tests {
+    use super::*;
+
+    #[derive(Eq, PartialEq, Ord, PartialOrd, Debug)]
+    struct Counted(i32);
+
+    std::thread_local! {
+        static CLONES: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
+    }
+
+    impl Clone for Counted {
+        fn clone(&self) -> Self {
+            CLONES.with(|c| c.set(c.get() + 1));
+            Self(self.0)
+        }
+    }
+
+    fn reset_clones() {
+        CLONES.with(|c| c.set(0));
+    }
+
+    fn clone_count() -> usize {
+        CLONES.with(core::cell::Cell::get)
+    }
+
+    fn assert_avl<A: Ord>(node: Option<&Arc<Node<A>>>) -> u8 {
+        let Some(n) = node else {
+            return 0;
+        };
+        let hl = assert_avl(n.left.as_ref());
+        let hr = assert_avl(n.right.as_ref());
+        assert_eq!(n.height, 1 + core::cmp::max(hl, hr));
+        let bf = hr.cast_signed() - hl.cast_signed();
+        assert!((-1..=1).contains(&bf), "AVL imbalance: {bf}");
+        n.height
+    }
+
+    #[test]
+    fn insert_and_remove_owned_zero_clones_when_unshared() {
+        reset_clones();
+        let mut set = OrdSet::new();
+        for i in 0..500 {
+            set = set.insert_owned(Counted(i));
+        }
+        assert_eq!(clone_count(), 0);
+        assert_eq!(set.len(), 500);
+        assert_avl(set.root.as_ref());
+
+        for i in 0..250 {
+            let (next, removed) = set.remove_owned(&Counted(i * 2));
+            assert!(removed);
+            set = next;
+        }
+        assert_eq!(clone_count(), 0);
+        assert_eq!(set.len(), 250);
+        assert_avl(set.root.as_ref());
+    }
+
+    #[test]
+    fn shared_snapshot_unchanged_and_absent_remove_shares_root() {
+        let mut set = OrdSet::new();
+        for i in 0..200 {
+            set = set.insert_owned(Counted(i));
+        }
+        let snapshot = set.clone();
+
+        let (same, removed) = set.remove_owned(&Counted(999));
+        assert!(!removed);
+        assert!(Arc::ptr_eq(
+            same.root.as_ref().unwrap(),
+            snapshot.root.as_ref().unwrap()
+        ));
+
+        reset_clones();
+        let updated = same.insert_owned(Counted(200));
+        let shared_clones = clone_count();
+        assert!(
+            shared_clones > 0 && shared_clones <= 20,
+            "clones={shared_clones}"
+        );
+        assert_eq!(snapshot.len(), 200);
+        assert!(!snapshot.contains(&Counted(200)));
+        assert_eq!(updated.len(), 201);
+        assert!(updated.contains(&Counted(200)));
+        assert_avl(snapshot.root.as_ref());
+        assert_avl(updated.root.as_ref());
     }
 }
 

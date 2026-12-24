@@ -98,12 +98,9 @@ pub fn sequence<R: EffectRow + 'static, A: 'static, B: 'static>(
 ///
 /// ```rust
 /// use ordofp_core::nexus::prelude::*;
-/// use ordofp_core::nexus::put;
 ///
-/// // `put` is a handler stub (see its own docs), so the resulting
-/// // computation is constructed but intentionally not run here.
-/// let comp: Eff<StateEff, ()> = discard(put(42));
-/// let _ = comp; // State would be updated, but we get () back, once run
+/// let comp: Eff<Pure, ()> = discard(pure(42));
+/// assert_eq!(comp.run_pure(), ());
 /// ```
 #[inline]
 pub fn discard<R: EffectRow + 'static, A: 'static>(eff: Eff<R, A>) -> Eff<R, ()> {

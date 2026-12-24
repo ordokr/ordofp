@@ -378,121 +378,8 @@ impl<S> EffectMarker for State<S> {
 /// Type alias for state effect row.
 pub type StateEff = Row<{ super::row::STATE_BIT }>;
 
-/// Read the current state without modifying it.
-///
-/// This is the State effect's read primitive. The computation produces a
-/// clone of the current state value. Must be run inside a [`StateHandler`]
-/// (e.g. via [`run_state`]).
-///
-/// [`StateHandler`]: crate::nexus::handler::StateHandler
-/// [`run_state`]: crate::nexus::handler::run_state
-///
-/// # Type Parameters
-///
-/// * `S` – The state type managed by the handler. Must implement [`Clone`]
-///   so the value can be returned while leaving the state intact.
-///
-/// # Example
-///
-/// ```rust,no_run
-/// use ordofp_core::nexus::prelude::*;
-/// use ordofp_core::nexus::get;
-///
-/// // no_run: `get` is an unimplemented stub (see "Panics" below) — forcing
-/// // it via `run_state` always panics.
-/// let comp = get::<i32>();
-/// let (value, state) = run_state(comp, 42);
-/// assert_eq!(value, 42);
-/// assert_eq!(state, 42); // state is unchanged
-/// ```
-///
-/// # Panics
-///
-/// **Stub:** the returned computation always panics when forced — the handler
-/// infrastructure that would interpret `get` does not exist yet. Use
-/// `effects::state::StatefulComputation` for working state effects.
-#[must_use]
-pub fn get<S: Clone + 'static>() -> Eff<StateEff, S> {
-    Eff::lazy(|| {
-        // This would be implemented with proper handler infrastructure
-        crate::cold_panic!("get() requires proper handler - use State handler")
-    })
-}
-
-/// Replace the current state with a new value.
-///
-/// This is the State effect's write primitive. The new state `value` takes
-/// effect immediately when the computation is run by a [`StateHandler`].
-/// The computation itself produces `()` — use [`get`] afterwards if you need
-/// to observe the updated state.
-///
-/// [`StateHandler`]: crate::nexus::handler::StateHandler
-///
-/// # Type Parameters
-///
-/// * `S` – The state type managed by the handler.
-///
-/// # Example
-///
-/// ```rust,no_run
-/// use ordofp_core::nexus::prelude::*;
-/// use ordofp_core::nexus::put;
-///
-/// // no_run: `put` is an unimplemented stub (see "Panics" below) — forcing
-/// // it via `run_state` always panics.
-/// let comp = put(42_i32);
-/// let ((), final_state) = run_state(comp, 0);
-/// assert_eq!(final_state, 42);
-/// ```
-///
-/// # Panics
-///
-/// **Stub:** the returned computation always panics when forced — the handler
-/// infrastructure that would interpret `put` does not exist yet. Use
-/// `effects::state::StatefulComputation` for working state effects.
-pub fn put<S: 'static>(_value: S) -> Eff<StateEff, ()> {
-    Eff::lazy(|| crate::cold_panic!("put() requires proper handler - use State handler"))
-}
-
-/// Apply a function to transform the current state in place.
-///
-/// This is the State effect's read-modify-write primitive. The function `f`
-/// receives the current state and returns the new state. The computation
-/// produces `()`. Must be run inside a [`StateHandler`] (e.g. via
-/// [`run_state`]).
-///
-/// This is equivalent to `get().and_then(|s| put(f(s)))` but expressed as a
-/// single primitive.
-///
-/// [`StateHandler`]: crate::nexus::handler::StateHandler
-/// [`run_state`]: crate::nexus::handler::run_state
-///
-/// # Type Parameters
-///
-/// * `S` – The state type managed by the handler.
-/// * `F` – A one-shot closure that maps the old state to the new state.
-///
-/// # Example
-///
-/// ```rust,no_run
-/// use ordofp_core::nexus::prelude::*;
-/// use ordofp_core::nexus::modify;
-///
-/// // no_run: `modify` is an unimplemented stub (see "Panics" below) —
-/// // forcing it via `run_state` always panics.
-/// let comp = modify(|n: i32| n + 1);
-/// let ((), new_state) = run_state(comp, 41);
-/// assert_eq!(new_state, 42);
-/// ```
-///
-/// # Panics
-///
-/// **Stub:** the returned computation always panics when forced — the handler
-/// infrastructure that would interpret `modify` does not exist yet. Use
-/// `effects::state::StatefulComputation` for working state effects.
-pub fn modify<S: 'static, F: FnOnce(S) -> S + 'static>(_f: F) -> Eff<StateEff, ()> {
-    Eff::lazy(|| crate::cold_panic!("modify() requires proper handler - use State handler"))
-}
+// The former `get`, `put`, and `modify` panic stubs were removed in 0.3.0;
+// use `crate::nexus::nucleus` or `effects::state::StatefulComputation`.
 
 // =============================================================================
 // Reader Effect Operations
@@ -510,80 +397,8 @@ impl<E> EffectMarker for Reader<E> {
 /// Type alias for reader effect row.
 pub type ReaderEff = Row<{ super::row::READER_BIT }>;
 
-/// Read the entire environment value.
-///
-/// This is the Reader effect's primary primitive. The computation produces a
-/// clone of the environment supplied to the handler. Must be run inside a
-/// [`ReaderHandler`] (e.g. via [`run_reader`]).
-///
-/// [`ReaderHandler`]: crate::nexus::handler::ReaderHandler
-/// [`run_reader`]: crate::nexus::handler::run_reader
-///
-/// # Type Parameters
-///
-/// * `E` – The environment type threaded through by the Reader effect. Must
-///   implement [`Clone`] so the value can be returned while leaving the
-///   environment available for subsequent `ask` calls.
-///
-/// # Example
-///
-/// ```rust,no_run
-/// use ordofp_core::nexus::prelude::*;
-/// use ordofp_core::nexus::ask;
-///
-/// // no_run: `ask` is an unimplemented stub (see "Panics" below) — forcing
-/// // it via `run_reader` always panics.
-/// let comp = ask::<u16>();
-/// assert_eq!(run_reader(comp, &8080_u16), 8080);
-/// ```
-///
-/// # Panics
-///
-/// **Stub:** the returned computation always panics when forced — the handler
-/// infrastructure that would interpret `ask` does not exist yet. Use
-/// `effects::reader::ReaderComputation` for working reader effects.
-#[must_use]
-pub fn ask<E: Clone + 'static>() -> Eff<ReaderEff, E> {
-    Eff::lazy(|| crate::cold_panic!("ask() requires proper handler - use Reader handler"))
-}
-
-/// Extract a value from the environment by applying a projection function.
-///
-/// This is a convenience combinator over [`ask`]: instead of reading the whole
-/// environment and mapping afterwards, `asks` lets you project directly in one
-/// step.  It is sometimes called `asks` or `reader` in Haskell literature.
-///
-/// # Type Parameters
-///
-/// * `E` – The environment type threaded through by the Reader effect.
-/// * `A` – The projected value type returned by the computation.
-/// * `F` – A one-shot closure that receives a shared reference to `E` and
-///   produces a value of type `A`.
-///
-/// # Example
-///
-/// ```rust
-/// use ordofp_core::nexus::prelude::*;
-/// use ordofp_core::nexus::asks;
-///
-/// #[derive(Clone)]
-/// struct Config { port: u16 }
-///
-/// fn get_port() -> Eff<ReaderEff, u16> {
-///     asks(|cfg: &Config| cfg.port)
-/// }
-/// ```
-///
-/// # Panics
-///
-/// **Stub:** the returned computation always panics when forced — the handler
-/// infrastructure that would interpret `asks` does not exist yet. Use
-/// `effects::reader::ReaderComputation` for working reader effects.
-pub fn asks<E: Clone + 'static, A: 'static, F: FnOnce(&E) -> A + 'static>(
-    _f: F,
-) -> Eff<ReaderEff, A> {
-    Eff::lazy(|| crate::cold_panic!("asks() requires proper handler - use Reader handler"))
-}
+// The former `ask` and `asks` panic stubs were removed in 0.3.0;
+// use `crate::nexus::nucleus` or `effects::reader::ReaderComputation`.
 
 // =============================================================================
 // Error Effect Operations
@@ -604,15 +419,11 @@ pub type ErrorEff = Row<{ super::row::ERROR_BIT }>;
 /// Lift a successful value into an Error-effect computation.
 ///
 /// This is the success constructor for the Error effect, equivalent to
-/// `pure` / `Ok` in the error-handling context. The error type `E` is a
-/// phantom parameter: it appears only in the effect row so that the
-/// computation can be sequenced with [`err`] calls that produce the same
-/// error type without requiring an actual error value here.
+/// `pure` / `Ok` in the error-handling context.
 ///
 /// # Type Parameters
 ///
-/// * `E` – The error type that *could* be raised; constrains which [`err`]
-///   values can be sequenced with this computation.
+/// * `E` – The error type that *could* be raised.
 /// * `A` – The value type of the successful result.
 ///
 /// # Example
@@ -628,45 +439,8 @@ pub const fn ok<E: 'static, A: 'static>(value: A) -> Eff<ErrorEff, A> {
     Eff::from_value(value)
 }
 
-/// Raise an error inside an Error-effect computation.
-///
-/// This is the failure constructor for the Error effect — the effectful
-/// equivalent of `Err(e)` / `throw`. When run by an [`ErrorHandler`]
-/// (e.g. via [`run_error`]), the computation short-circuits immediately and
-/// returns `Err(error)` without evaluating any subsequent `and_then` steps.
-///
-/// [`ErrorHandler`]: crate::nexus::handler::ErrorHandler
-/// [`run_error`]: crate::nexus::handler::run_error
-///
-/// # Type Parameters
-///
-/// * `E` – The error type to raise. Must match the error type expected by the
-///   surrounding [`ErrorHandler`].
-/// * `A` – The (phantom) value type the computation would have produced on
-///   success. This allows `err` to be sequenced with any `Eff<ErrorEff, A>`
-///   regardless of what `A` is.
-///
-/// # Example
-///
-/// ```rust,no_run
-/// use ordofp_core::nexus::prelude::*;
-/// use ordofp_core::nexus::err;
-///
-/// // no_run: `err` is an unimplemented stub (see "Panics" below) — forcing
-/// // it via `run_error` always panics, so it never actually reaches `Err`.
-/// let comp: Eff<ErrorEff, i32> = err::<String, i32>("oops".to_string());
-/// assert_eq!(run_error::<String, i32>(comp), Err("oops".to_string()));
-/// ```
-///
-/// # Panics
-///
-/// **Stub:** the returned computation always panics when forced — the handler
-/// infrastructure that would interpret `err` does not exist yet (the error
-/// value is discarded). Use `effects::error::ErrorComputation` for working
-/// error effects.
-pub fn err<E: 'static, A: 'static>(_error: E) -> Eff<ErrorEff, A> {
-    Eff::lazy(|| crate::cold_panic!("err() requires proper handler - use Error handler"))
-}
+// The former `err` panic stub was removed in 0.3.0;
+// use `crate::nexus::nucleus` or `effects::error::ErrorComputation`.
 
 // =============================================================================
 // IO Effect Operations

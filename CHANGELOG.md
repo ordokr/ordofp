@@ -6,6 +6,17 @@ All notable changes to OrdoFP are documented in this file. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-24
+
+### Breaking (0.3.0: ordofp, ordofp_core)
+
+- Removed the six unimplemented panic-stub functions from `nexus::effect`
+  (and their re-exports from `nexus`): `get`, `put`, `modify`, `ask`, `asks`,
+  and `err`. Each previously called `cold_panic!` unconditionally when forced.
+  Use `nexus::nucleus` (executable one-shot effect kernel) or the specialized
+  `StatefulComputation`, `ReaderComputation`, and `ErrorComputation` types in
+  `nexus::effects`.
+
 ### Added
 
 - `optics::AspectusTotalis` (English `TotalLens`): one contract for a total
@@ -62,8 +73,10 @@ All notable changes to OrdoFP are documented in this file. The format follows
   orders, 256-byte elements), 200k `push_back` plus 100k `pop_front` took
   131–168 ms against 307–376 ms before. Tests check zero clones when
   unshared, O(log n) clones when shared, and model equivalence with
-  randomly retained snapshots and AVL invariants. `OrdSet` and the other
-  structures are unchanged.
+  snapshots with AVL invariants. `OrdSet` now also routes `insert` and `remove`
+  through `Arc::make_mut` / `Arc::unwrap_or_clone` and adds `insert_owned` and
+  `remove_owned`; removing an absent element shares the original root `Arc`.
+  The other PFDS structures are unchanged.
 - `plan` feature (preview): `Consilium` (`Plan`), inspectable programs built
   from selective functors. A plan declares first-order requests (`Petitio`)
   as data. `analyze()` takes `&self`, has no handlers, and lists every
@@ -100,8 +113,12 @@ All notable changes to OrdoFP are documented in this file. The format follows
   left-nested `and_then` chains are not stack-safe, and the optimized
   transport comparison is still open. The older generic `nexus::effect`
   operations still contain panic stubs.
-- The `plan_account` and `nexus_kv` examples set `test = true`, so their
-  interpreter-agreement tests run in the workspace test step.
+- The `plan_account`, `nexus_kv`, and `batch_importer` examples set
+  `test = true`, so their tests run in the workspace test step.
+- Added `examples/batch_importer.rs`, combining accumulating `Validated`
+  field errors, checked `TryFrom` domain reconstruction, composed
+  `AspectusTotalis` lens updates, ownership-aware `OrdMap`/`OrdSet` updates
+  with an immutable snapshot, and an explicit persistence `Sink` trait.
 
 ### Fixed
 

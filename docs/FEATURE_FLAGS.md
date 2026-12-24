@@ -25,7 +25,7 @@ additive — any combination is valid.
 | `gpu-wgpu` | wgpu GPU backend | `par` | ❌ | Advanced (opt-in) |
 | `gpu-buffer-pool` | Buffer reuse optimization | `par`, `gpu-wgpu` | ❌ | Advanced (opt-in) |
 | `transformers-cps` | CPS (Church-encoded) transformers | `alloc` | ❌ | Mature |
-| `nexus` | Executable one-shot effect kernel (`nexus::nucleus`), specialized computations, older generic scaffolding | `alloc` | ❌ | Experimental |
+| `nexus` | Executable one-shot effect kernel (`nexus::nucleus`) and specialized computations | `alloc` | ❌ | Experimental |
 | `plan` | Inspectable selective plans (`Consilium`): a non-executing analyzer and a handler-driven executor | `alloc` | ❌ | Preview |
 | `alloc-mimalloc` | Opt-in mimalloc for this repo's own perf-driver binaries (`e2e_workload`); the library never sets a global allocator. | — | ❌ | Maintainer/perf tooling |
 | `dependent` | Dependent-type experiments. Off by default; no downstream consumers. | — | ❌ | Experimental |
@@ -64,8 +64,8 @@ effects are identified by tag types, so two states of the same Rust type stay
 distinct. It is a boxed reference interpreter: programs are `!Send`,
 right-nested loops run in constant stack, eagerly built left-nested `and_then`
 chains do not, and no optimized transport has been selected. Specialized
-state, reader and error computations are executable; the older generic
-operations in `nexus::effect` include panic stubs. Rows track operations made
+state, reader and error computations are executable; the former generic
+panic stubs in `nexus::effect` were removed in 0.3.0. Rows track operations made
 through the API, and `optim::purity::Assert*` markers do not check their
 associated booleans or prove callback purity/termination.
 See [the effects guide](guide.md#effects-system).
