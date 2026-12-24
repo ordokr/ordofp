@@ -1,4 +1,4 @@
-# OrdoFP
+<div align="center">
 
 ```text
   ___               _            _____   ____
@@ -8,77 +8,66 @@
  \___/  |_|     \__,_|  \___/   |_|     |_|
 ```
 
+**Typed, composable functional programming for stable Rust.**
+
 [![crates.io](https://img.shields.io/crates/v/ordofp.svg)](https://crates.io/crates/ordofp)
 [![docs.rs](https://img.shields.io/docsrs/ordofp)](https://docs.rs/ordofp)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 [![Rust: 1.97+](https://img.shields.io/badge/rust-1.97%2B-blue.svg)](https://www.rust-lang.org)
+[![Default deps: 0 runtime](https://img.shields.io/badge/runtime%20deps-0%20default-brightgreen.svg)](docs/FEATURE_FLAGS.md)
 
-**OrdoFP is a functional programming library for Rust.** It gives you typed,
-composable building blocks in one crate that builds on stable Rust. These
-include type classes such as Functor and Monad, optics, heterogeneous lists,
-validation that collects every error, persistent collections and monad
-transformers.
+[Quick Start](#quick-start) · [Why OrdoFP?](#why-ordofp) · [Toolkit](#what-you-get) · [Examples](#see-it-in-action) · [Feature Flags](#feature-flags) · [Docs](#documentation)
 
-## New here? Start with this
+</div>
 
-### What problem does it solve?
+---
 
-Rust has a strong type system, but it has no higher-kinded types. Because of
-that, the classic functional toolkit is missing from the standard library.
-That toolkit includes Functor, Applicative and Monad, optics, monad
-transformers and generic programming over structs. Where these tools exist at
-all, they are spread across many small crates that each do one thing.
+OrdoFP brings the classic functional toolkit (**type classes, optics, accumulating validation, HLists, persistent collections, and explicit effects**) into **one coherent crate** built on Generic Associated Types (GATs) for **stable Rust**. No nightly required, and **zero runtime dependencies** in the default build.
 
-OrdoFP brings that toolkit together in one coherent library. It is built on
-generic associated types (GATs), so it works on stable Rust.
+## Why OrdoFP?
 
-### Why does it exist?
+Rust has a powerful type system, but it lacks higher-kinded types—so functional building blocks usually end up scattered across dozens of small, incompatible crates. OrdoFP gives you one cohesive set of parts that keep their guarantees when you combine them.
 
-Many software bugs come from parts of a program affecting each other in ways
-nobody intended. OrdoFP helps you build programs from small pieces whose types
-state what they take and what they return. The compiler checks those
-statements before the program runs, and the pieces keep their guarantees when
-you combine them. When the machine enforces the rules instead of developer
-discipline, changing code becomes routine instead of risky.
+| Without OrdoFP | With OrdoFP | Benefit |
+| :--- | :--- | :--- |
+| Validation stops at the **first** error (`Result`) | `Validated` / `Probatum` accumulates **every** error, guaranteed non-empty (`NonEmptyErrors<E>`) | Show users all invalid fields in one pass |
+| Deeply nested struct updates are verbose and error-prone | `AspectusTotalis` (`TotalLens`) composes to **any depth** with fallible modifiers | Failed updates leave the original source untouched |
+| Cloning persistent trees wastes memory in tight loops | `Seq`, `OrdMap`, and `OrdSet` use `Arc::make_mut` on consuming updates (`insert_owned`, `remove_owned`) | **Zero element clones** when unshared; immutable snapshots when shared |
+| Unhandled effects & panics leak through ad-hoc callbacks | `nexus::nucleus` tracks effects in an `HList` row with one-shot continuations | Missing handlers & double resumes are **compile errors** |
+| "Parallel" async loops either blow up memory or serialize | `async_core::bounded` polls up to a `NonZeroUsize` limit inside **one task** | Predictable concurrency without spawning per item |
+| Async cleanup gets skipped on errors or cancellation | `async_core::scope` owns acquisition and awaits **every** release in reverse order | Cleanup errors are preserved alongside the original result |
 
-### What do you get?
+## How the pieces fit together
 
-- **Core type classes:** Functor, Applicative (`Applicatio`), Monad,
-  Semigroup (`Compositio`) and Monoid (`Unitas`), all based on GATs.
-- **Data structures:** HLists (`Coniunctio`), sum types (`Disiunctio`),
-  `NonEmpty`, `Zipper` and persistent collections.
-- **Optics:** lenses, prisms, isos, traversals, affine traversals and indexed
-  access, using a profunctor encoding.
-- **Validation that collects errors:** `Probatum` gathers every error instead
-  of stopping at the first one. Since 0.2.0, an invalid value always holds at
-  least one error (`NonEmptyErrors<E>`).
-- **Generic programming:** automatic conversion from structs to HLists.
-- **Program architecture:** monad transformers, free monads, Church-encoded
-  variants and stack-safe recursion schemes.
-- **Opt-in extras:** async streams and structured concurrency, parallel
-  execution and a row-typed effect system (`nexus`) that is still maturing.
-- **Law checking:** the companion crate `ordofp_laws` tests the core type
-  class instances against fifteen families of algebraic laws.
-- **A small default build:** the default build has no runtime dependencies.
-  serde, tokio, smol, rayon and wgpu are only added when you turn on a feature.
+```mermaid
+flowchart LR
+    A["Raw Input"] --> B["Validated / Probatum<br/>(collect every error)"]
+    B --> C["Checked Domain Type<br/>(TryFrom invariants)"]
+    C --> D["Composed Optics<br/>(AspectusTotalis::then)"]
+    D --> E["Persistent State<br/>(Seq · OrdMap · OrdSet)"]
+    E --> F["Explicit Effects & Async<br/>(nucleus · plan · scope · bounded)"]
+```
 
-### Who is it for?
+Every stage keeps its guarantees independently—and composes cleanly with the next. See the full end-to-end walkthrough in [examples/batch_importer.rs](examples/batch_importer.rs).
 
-OrdoFP is for Rust developers who want Haskell-style or Scala-style functional
-abstractions, checked at compile time, without switching to nightly Rust.
+## What you get
 
-### What should you expect?
+Every Latin name from Scholastic philosophy has a matching standard English alias in the [Vernacular API](core/src/vernacular/mod.rs) and a full mapping in the [Glossarium](docs/glossary.md).
 
-- **Maturity:** OrdoFP is a 0.x library. Most components have settled APIs and
-  full test coverage (see [Component maturity](#component-maturity)), but the
-  usual 0.x semver caveats apply. Read the [CHANGELOG](CHANGELOG.md) before you
-  upgrade.
-- **Latin names:** OrdoFP names its types with Latin terms from scholastic
-  philosophy, such as `Disiunctio` for a sum type. Every Latin name also has a
-  standard English alias in the [Vernacular API](core/src/vernacular/mod.rs),
-  and the [Glossarium](docs/glossary.md) maps one to the other.
+| Area | Latin / English API | What it gives you | Default build? |
+| :--- | :--- | :--- | :---: |
+| **Type Classes** | `Functor`, `Applicatio`, `Monad`, `Compositio`, `Unitas` | Lawful GAT-based abstractions over `Option`, `Result`, `Vec`, and more | Yes |
+| **Validation** | `Probatum` / `Validated` | Accumulating validation with `NonEmptyErrors<E>` (rejects empty `Invalid` even via `serde`) | Yes |
+| **Data Structures** | `Coniunctio` (`HList`), `Disiunctio`, `NonEmpty`, `Zipper` | Typed heterogeneous lists, arbitrary sum types, non-empty lists, and cursors | Yes |
+| **Persistent Collections** | `Seq`, `OrdMap`, `OrdSet`, `Stack`, `Queue`, `Deque` | Structural sharing with O(log n) edits and in-place reuse when uniquely owned | Yes |
+| **Optics** | `Aspectus` (`Lens`), `AspectusTotalis`, `Divisio` (`Prism`), `Aequivalentia` (`Iso`), `Iteratio` (`Traversal`) | Arbitrary-depth composable optics with fallible updates and profunctor encoding | Yes |
+| **Generic Programming** | `Universalis` / `NominataUniversalis` | Automatic derive-based conversion between structs and `HList`s | Yes |
+| **Law Checking** | `ordofp_laws` (companion crate) | Property-based QuickCheck suites across 15 families of algebraic laws | Dev/test |
+| **Async & Resources** | `async_core::{bounded, scope}`, `Flumen`, `Fibra` | Bounded in-task concurrency, owned async cleanup scopes, streams, and structured concurrency | `async` |
+| **Parallelism** | `ParFlumen`, `rayon`, `gpu-wgpu` | Data-parallel pipelines with optional CPU/GPU backends | `par` |
+| **Effects & Plans** | `nexus::nucleus`, `plan` (`Consilium`) | One-shot effect kernel over `HList` rows; inspectable selective plans (`analyze()` before `run()`) | `nexus` / `plan` |
 
-### Quick start
+## Quick start
 
 Add OrdoFP to your `Cargo.toml`:
 
@@ -86,8 +75,6 @@ Add OrdoFP to your `Cargo.toml`:
 [dependencies]
 ordofp = "0.3"
 ```
-
-Then try a small example:
 
 ```rust
 use ordofp::hlist;
@@ -102,164 +89,144 @@ fn main() {
     assert_eq!(result, Some(21));
 
     // Monoidal combination
-    let v = vec![Some(1), Some(3)];
-    assert_eq!(combine_all(&v), Some(4));
+    let values = vec![Some(1), Some(3)];
+    assert_eq!(combine_all(&values), Some(4));
 
-    // HList (heterogeneous list)
+    // Heterogeneous list (HList)
     let h = hlist![1, "hello", true];
     let (head, _tail) = h.pop();
     assert_eq!(head, 1);
 }
 ```
 
-To turn on optional features, such as linear types, async or parallelism, list
-them in `Cargo.toml`:
+Turn on opt-in subsystems only when you need them:
 
 ```toml
 [dependencies]
 ordofp = { version = "0.3", features = ["derives", "linear", "async", "par", "rayon"] }
 ```
 
-For a full walkthrough, read the [Developer Guide](docs/guide.md).
+## See it in action
 
-## Requirements
+### 1. Collect every error at once (`Validated`)
 
-- **Rust:** stable Rust 1.97 or newer, edition 2024. The minimum supported
-  Rust version (MSRV) is pinned for each release. A minor release may raise it
-  so that it stays close to current stable Rust.
-- **Nightly (optional):** the `nightly` cargo feature uses unstable Rust for
-  better generated code, through branch prediction hints and `portable_simd`
-  kernels. Behavior is the same with or without it.
-- **Dependencies:** the default build has no runtime dependencies. It only
-  uses the compile-time proc-macro stack (`syn` and `quote`). Heavier
-  dependencies such as serde, tokio, smol, rayon and wgpu are added only by
-  opt-in feature flags.
+Instead of failing on the first bad field, `Validated::map3` accumulates every failure into a guaranteed non-empty list:
 
-## Core features
+```rust
+use ordofp::vernacular::Validated;
 
-- **Data structures:** HList (`Coniunctio`), `Disiunctio`, `NonEmpty`,
-  `Zipper` and persistent collections (PFDS).
-- **Type classes:** Functor, Applicatio, Monad, Compositio and Unitas, based on
-  GATs.
-- **Optics:** lenses (`Aspectus`), prisms (`Divisio`), isos (`Aequivalentia`),
-  traversals (`Iteratio`), affine traversals (`IteratioAffinis`), indexed
-  access (`Ad` and `Ix`) and a profunctor encoding.
-- **Universalis programming:** automatic conversion from structs to HLists.
-- **Effects and async:** `Flumen` streams, `Fibra` structured concurrency,
-  row-typed effects (`nexus`) and monad transformers.
-- **Program architecture:** free monads, Church-encoded variants, recursion
-  schemes and a companion crate for law checking.
-- **Performance:** stack-safe recursion, branch prediction hints and parallel
-  execution (`ParFlumen`, `rayon` and `gpu-wgpu`).
+fn parse_port(s: &str) -> Validated<&'static str, u16> {
+    s.parse().map_or_else(|_| Validated::invalid("bad port"), Validated::valid)
+}
+
+fn parse_host(s: &str) -> Validated<&'static str, &str> {
+    if s.is_empty() { Validated::invalid("empty host") } else { Validated::valid(s) }
+}
+
+let cfg = parse_host("").map2(parse_port("nope"), |host, port| (host, port));
+// Validated::Invalid(["empty host", "bad port"]) — every error preserved!
+```
+
+### 2. Run the runnable examples
+
+```bash
+# End-to-end batch importer: Validated + TryFrom + AspectusTotalis + OrdMap/OrdSet
+cargo run --example batch_importer --features Probatum
+
+# Inspectable selective plan: analyze() without running, then run under real or in-memory handlers
+cargo run --example plan_account --features plan
+
+# One-shot effect kernel over HList rows with file-backed and in-memory handlers
+cargo run --example nexus_kv --features nexus
+```
+
+Explore the rest of the examples in [`examples/`](examples/), starting with [00_getting_started.rs](examples/00_getting_started.rs).
 
 ## Feature flags
 
-The default features are `std`, `derives`, `proc-macros` and `Probatum`. All
-other features are opt-in and additive. They include `serde`, `async`, `tokio`,
-`smol`, `fusion`, `linear`, `par`, `rayon`, `gpu-wgpu`, `transformers-cps` and
-`nexus`, among others. See [docs/FEATURE_FLAGS.md](docs/FEATURE_FLAGS.md) for
-the full matrix, with a description and the dependencies of each feature.
+The default features are **`std`**, **`derives`**, **`proc-macros`**, and **`Probatum`**. All other features are opt-in and additive:
+
+| Feature | What it enables | Adds runtime deps? |
+| :--- | :--- | :---: |
+| *(default)* | `std`, `derives`, `proc-macros`, `Probatum` | No (proc-macros only) |
+| `serde` | Serialization/deserialization (rejects empty `Invalid`) | `serde` |
+| `Probatum-smallvec` | Inline `[E; 4]` storage for validation errors | `smallvec` |
+| `async` / `tokio` / `smol` | `Flumen`, `Fibra`, `bounded`, `scope`, runtime adapters | `futures-core` (+ runtime) |
+| `linear` | Affine / single-use resource wrappers | No |
+| `par` / `rayon` / `gpu-wgpu` | Bulk data-parallel pipelines (scalar, CPU, GPU) | Optional (`rayon` / `wgpu`) |
+| `nexus` | One-shot `HList`-row effect kernel (`nexus::nucleus`) *(experimental)* | No |
+| `plan` | Inspectable selective plans (`Consilium`) *(preview)* | No |
+| `nightly` | Optional branch hints & `portable_simd` kernels (same semantics) | No |
+
+See [docs/FEATURE_FLAGS.md](docs/FEATURE_FLAGS.md) for the complete matrix and dependency graph.
 
 ## Component maturity
 
-OrdoFP is at **v0.3.0**. The components below have settled APIs and full test
-coverage in this repository, but the usual 0.x semver caveats apply.
+OrdoFP is at **v0.3.0** (stable Rust **1.97+**, edition 2024). Usual 0.x semver caveats apply; check [CHANGELOG.md](CHANGELOG.md) before upgrading.
 
-| Component | Maturity |
-|-----------|----------|
-| HList, Disiunctio | Mature |
-| Type Classes | Mature |
-| PFDS Collections | Mature |
-| Optics | Mature |
-| Async / Fibers | Mature |
-| Linear Types | Mature (Affine discipline) |
-| ParFlumen (Parallel) | Mature |
+| Component | Status | Notes |
+| :--- | :---: | :--- |
+| `HList`, `Disiunctio` | Mature | Full test coverage & derives |
+| Type Classes | Mature | Verified by `ordofp_laws` |
+| PFDS Collections | Mature | `Seq`, `OrdMap`, `OrdSet` reuse unique nodes via `Arc::make_mut` |
+| Optics | Mature | Arbitrary-depth `AspectusTotalis` composition |
+| `Validated` / `Probatum` | Mature | Guaranteed `NonEmptyErrors<E>` since `0.2.0` |
+| Async / Fibers | Mature | Prefer `async_core::{bounded, scope}` over older helpers |
+| Linear Types | Mature | Affine discipline |
+| `ParFlumen` (Parallel) | Mature | Scalar, `rayon`, and `gpu-wgpu` backends |
+| `nexus::nucleus` | Experimental | Executable one-shot kernel (`nexus::effect` panic stubs removed in `0.3.0`) |
+| `plan` (`Consilium`) | Preview | Non-executing `analyze()` + handler-driven executor |
+| `ordofp_bayes` | Specialized | Single-step SMC and single-site trace MCMC ([docs/bayes.md](docs/bayes.md)) |
 
-Two parts are not in the table. The row-typed effect system (`nexus`, with
-the executable one-shot kernel `nexus::nucleus`) and inspectable selective
-plans (`plan`, preview) are opt-in features. `ordofp_bayes` implements
-single-step SMC and single-site trace MCMC. See the scope notes in
-[docs/bayes.md](docs/bayes.md).
-
-Some older opt-in APIs have known limits and newer replacements:
-
-- In Nexus, the specialized state, reader and error computations run, and
-  `nexus::nucleus` provides the executable one-shot kernel. The former generic
-  `nexus::effect` panic stubs were removed in 0.3.0.
-- The parallel-named Vec traversal in the async layer runs sequentially; use
-  `async_core::bounded` for bounded in-task concurrency.
-- `ResAsync` does not call its stored release callback; use
-  `async_core::scope` for owned scopes that await every release.
-
-Read the [maturity boundaries](docs/FEATURE_FLAGS.md#async-and-nexus-maturity-boundaries)
-before you choose these APIs.
+> [!NOTE]
+> Two older opt-in APIs have known limits and direct replacements:
+> - `traverse_async_par` runs sequentially → use **`async_core::bounded`** for bounded in-task concurrency.
+> - `ResAsync` does not invoke its release callback → use **`async_core::scope`** for owned scopes that await every release.
+>
+> See [maturity boundaries](docs/FEATURE_FLAGS.md#async-and-nexus-maturity-boundaries) for details.
 
 ## Documentation
 
-- **[Developer Guide](docs/guide.md):** the main user manual and tutorial.
-- **[Canonical Reference](docs/reference.md):** the complete API reference,
-  with cheatsheets and tables.
-- **[Vernacular API](core/src/vernacular/mod.rs):** standard English aliases
-  for all Scholastic types and traits.
-- **[Async Guide](docs/async.md):** async streams, fibers and monad
-  transformers.
-- **[Bayes Guide](docs/bayes.md):** probabilistic programming.
-- **[Glossarium](docs/glossary.md):** the Scholastic Latin naming convention,
-  with Latin and English name mappings.
-- **[Core Principles and Axioms](docs/axioms.md):** design axioms drawn from
-  audits and real refactoring work.
-- **[Feature Flags Matrix](docs/FEATURE_FLAGS.md):** the canonical list of
-  features and their dependencies.
-- **[Lineage and Version Notes](docs/migration.md):** the frunk lineage and the
-  version reset from 2.x to 0.1.0.
+| Guide | What you'll find |
+| :--- | :--- |
+| [Developer Guide](docs/guide.md) | Main user manual and step-by-step tutorial |
+| [Canonical Reference](docs/reference.md) | Complete API reference, cheatsheets, and tables |
+| [Vernacular API](core/src/vernacular/mod.rs) | Standard English aliases for every Scholastic type and trait |
+| [Glossarium](docs/glossary.md) | Latin ↔ English naming map |
+| [Async Guide](docs/async.md) | Streams, fibers, bounded concurrency, and scopes |
+| [Bayes Guide](docs/bayes.md) | Probabilistic programming notes |
+| [Feature Flags](docs/FEATURE_FLAGS.md) | Full feature matrix and dependency boundaries |
+| [Core Axioms](docs/axioms.md) | Design principles from audits and refactors |
+| [Lineage & Version Notes](docs/migration.md) | `frunk` lineage, `2.x → 0.1.0` reset, and `0.3.0` replacement paths |
 
-The map of every topic to its file, including feature flags, unsafe notes and
-design decisions, is in **[docs/README.md](docs/README.md)**.
+Full index of all docs (including `UNSAFE_NOTES.md` and design records): [docs/README.md](docs/README.md).
 
 ## The name
 
-*Ordo* is Latin for *order*, meaning the right arrangement of parts. **FP**
-stands for **functional programming**. The library brings to Rust the
-discipline that Haskell pioneered and that the wider family of functional
-languages (PureScript, Scala, OCaml and Koka) refined. Programs are built by
-composing typed functions that obey laws, and each piece has its proper place.
+*Ordo* is Latin for *order*—the right arrangement of parts. **FP** stands for **functional programming**. The library brings to Rust the discipline that Haskell pioneered and that PureScript, Scala, OCaml, and Koka refined: programs built from typed functions that obey laws, where each piece has its proper place.
 
 > *"Ordo est parium dispariumque rerum sua cuique loca tribuens dispositio."*
 >
-> Order is the disposition assigning to each thing its proper place.
-> (St. Augustine)
+> *Order is the disposition assigning to each thing its proper place.* — St. Augustine
 
 ## Contributing
 
-Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the
-prerequisites and workflow, and read the [Code of Conduct](CODE_OF_CONDUCT.md).
+Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) and our [Code of Conduct](CODE_OF_CONDUCT.md).
 
-Verification is automated and deterministic. The merge bar, both locally and in
-GitHub Actions CI, is one command:
+Verification is local and deterministic. The single merge bar is:
 
-```text
+```bash
 cargo run -p xtask -- all
 ```
 
-It runs the format check, strict Clippy with `-D warnings`, the all-features
-test suite, rustdoc, a stable MSRV check, `cargo-deny`, a wasm32 build and the
-12-configuration feature matrix.
+It runs formatting checks, strict Clippy (`-D warnings`), the all-features test suite, rustdoc, a stable MSRV check, `cargo-deny`, a `wasm32` build, and the 13-configuration feature matrix.
 
 ## License
 
-OrdoFP is licensed under the Apache License 2.0. See [LICENSE](LICENSE) for
-details.
-
-Adapted third-party code is listed in
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+OrdoFP is licensed under the [Apache License 2.0](LICENSE). Adapted third-party code is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Support the work
 
-If OrdoFP saves you time or helps you build more reliable Rust software, please
-consider [sponsoring my work](https://github.com/sponsors/ordokr). Your support
-helps fund maintenance, reliability improvements, documentation and practical
-examples.
+If OrdoFP saves you time or helps you build more reliable Rust software, consider [sponsoring my work](https://github.com/sponsors/ordokr). Your support funds maintenance, reliability improvements, documentation, and practical examples.
 
-Thank you for helping sustain independent development.
-
-Tim V
+— Tim V
