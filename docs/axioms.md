@@ -67,5 +67,5 @@ These axioms and design principles were derived from adversarial audits, contrar
    - All verification steps (format, strict Clippy `-D warnings`, full test suite, doctests, rustdoc, stable MSRV check, `cargo-deny`, `wasm32`, and feature matrix) are encapsulated in the local `xtask` driver (`cargo run -p xtask -- all`).
    - Any developer on any machine can run the exact canonical gate without external orchestration dependencies.
 2. **Transparent Evidence**:
-   - This repository has no hosted workflows. Local `xtask` results are the review evidence and merge bar.
-   - Report toolchain, features, skipped checks and blockers. Adding hosted CI is a separate decision; do not claim it exists.
+   - Local `xtask` results are the review evidence and merge bar. GitHub Actions CI runs the same `cargo run -p xtask -- all` gate.
+   - Report toolchain, features, skipped checks and blockers.

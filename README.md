@@ -23,6 +23,7 @@
 
 [![crates.io](https://img.shields.io/crates/v/ordofp.svg)](https://crates.io/crates/ordofp)
 [![docs.rs](https://img.shields.io/docsrs/ordofp)](https://docs.rs/ordofp)
+[![CI](https://github.com/ordokr/ordofp/actions/workflows/ci.yml/badge.svg)](https://github.com/ordokr/ordofp/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 [![Rust: 1.97+](https://img.shields.io/badge/rust-1.97%2B-blue.svg)](https://www.rust-lang.org)
 [![Default deps: 0 runtime](https://img.shields.io/badge/runtime%20deps-0%20default-brightgreen.svg)](docs/FEATURE_FLAGS.md)
@@ -224,7 +225,7 @@ Full index of all docs (including `UNSAFE_NOTES.md` and design records): [docs/R
 
 Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) and our [Code of Conduct](CODE_OF_CONDUCT.md).
 
-Verification is local and deterministic. The single merge bar is:
+Verification is automated and deterministic. The merge bar, both locally and in GitHub Actions CI, is one command:
 
 ```bash
 cargo run -p xtask -- all

@@ -1,8 +1,7 @@
 //! Cross-platform verification driver for `OrdoFP`.
 //!
-//! This repository has no hosted CI by design: every verification dimension
-//! is machine-owned *locally* by this crate, so any shell on any dev box runs
-//! identical steps.
+//! Every verification dimension is machine-owned by this crate, so any shell
+//! on any dev box — and GitHub Actions CI — runs identical steps.
 //!
 //! ```text
 //! cargo run -p xtask -- gate        # the canonical five-step gate

@@ -6,6 +6,13 @@ All notable changes to OrdoFP are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- GitHub Actions CI workflow that runs `cargo run -p xtask -- all` (format,
+  Clippy `-D warnings`, workspace tests, rustdoc, stable cross-check,
+  `cargo-deny`, wasm32, and the feature matrix) on pull requests and `main`,
+  and tests the workspace on MSRV 1.97 and current stable.
+
 ## [0.3.0] - 2026-12-24
 
 ### Breaking (0.3.0: ordofp, ordofp_core)

@@ -32,7 +32,7 @@ cargo run -p xtask -- maint
   development and should be refreshed regularly to avoid gate/tool drift.
 - Any MSRV bump is a **minor** release item and must be called out in the
   changelog and release notes.
-- CI policy is local-only via `xtask`; do not rely on GitHub Actions.
+- CI runs the same `xtask all` gate on GitHub Actions; keep the workflow aligned with `rust-toolchain.toml`, MSRV 1.97, and `deny.toml`.
 
 ## Stability signaling
 

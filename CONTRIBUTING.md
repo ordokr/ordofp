@@ -66,7 +66,7 @@ cargo clippy --all-features
 1.  Push your branch to GitHub.
 2.  Open a Pull Request against the upstream `main` branch.
 3.  Describe your changes clearly.
-4.  Verification is local and owned by the `xtask` crate — there is no hosted CI, so a green local run is the merge bar. Before opening the PR run the five-step gate (fmt, clippy `-D warnings`, workspace tests, docs, full build) plus the stable-toolchain cross-check, `cargo-deny`, and the wasm32 check; run the deep pass (Miri + fuzz smoke) when touching `unsafe`:
+4.  Verification is owned by the `xtask` crate. GitHub Actions CI runs the same `cargo run -p xtask -- all` gate on every pull request, plus workspace tests on MSRV 1.97 and current stable. Before opening the PR run the five-step gate (fmt, clippy `-D warnings`, workspace tests, docs, full build) plus the stable-toolchain cross-check, `cargo-deny`, and the wasm32 check; run the deep pass (Miri + fuzz smoke) when touching `unsafe`:
     ```sh
     cargo run -p xtask -- all    # gate + stable + deny + wasm  (-- gate runs the five-step gate alone)
     cargo run -p xtask -- deep   # miri + fuzz smoke

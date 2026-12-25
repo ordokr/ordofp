@@ -1,6 +1,6 @@
 **What this changes and why**
 
-**Verification** (there is no hosted CI — a green local gate is the merge bar)
+**Verification** (GitHub Actions runs `cargo run -p xtask -- all`; a green local gate is still required)
 
 - [ ] `cargo run -p xtask -- all` passes locally
 - [ ] `cargo run -p xtask -- deep` (Miri + fuzz smoke) if `unsafe` was touched
